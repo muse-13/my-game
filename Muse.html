@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>方块躲避小游戏</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e8ebee;
+        --ink: #14181d;
+        --muted: #5b6672;
+        --panel: #ffffff;
+        --line: #d3d9df;
+        --accent: #14181d;
+        --accent-ink: #f2f5f7;
+        --silver: #c4ced4;
+        --danger: #e4572e;
+        --board: #171c22;
+        --board-line: rgba(196, 206, 212, 0.09);
+        --radius: 18px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1013;
+          --ink: #eef2f5;
+          --muted: #98a4ae;
+          --panel: #171c22;
+          --line: #2a323b;
+          --accent: #c4ced4;
+          --accent-ink: #14181d;
+          --board: #11161c;
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        min-height: 100dvh;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+        padding: 18px 16px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        display: flex;
+        justify-content: center;
+      }
+      .wrap {
+        width: min(460px, 100%);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      /* ---------- HUD ---------- */
+      .hud {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr auto;
+        gap: 10px;
+        align-items: stretch;
+      }
+      .stat {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 8px 12px 7px;
+        min-width: 0;
+      }
+      .stat .label {
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .stat .value {
+        font-size: 24px;
+        font-weight: 800;
+        line-height: 1.15;
+        font-variant-numeric: tabular-nums;
+      }
+      .icon-btn {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 14px;
+        width: 52px;
+        min-height: 52px;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+      }
+      .icon-btn svg { width: 20px; height: 20px; }
+      .icon-btn:active { transform: scale(0.96); }
+      /* ---------- Board ---------- */
+      .board-shell {
+        position: relative;
+        border-radius: var(--radius);
+        overflow: hidden;
+        background: var(--board);
+        border: 1px solid var(--line);
+        box-shadow: 0 18px 40px rgba(10, 14, 18, 0.22);
+        aspect-ratio: 3 / 4;
+        max-height: calc(100dvh - 250px);
+        min-height: 380px;
+        margin: 0 auto;
+        width: 100%;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      @media (max-width: 520px) {
+        .board-shell { max-height: calc(100dvh - 265px); }
+      }
+      canvas { display: block; width: 100%; height: 100%; }
+      /* ---------- Overlay ---------- */
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        text-align: center;
+        padding: 28px;
+        background: rgba(13, 17, 22, 0.72);
+        backdrop-filter: blur(3px);
+        color: #eef2f5;
+        opacity: 1;
+        transition: opacity 0.22s ease;
+        z-index: 3;
+      }
+      .overlay.hidden { opacity: 0; pointer-events: none; }
+      .overlay .mini-player {
+        width: 44px; height: 44px;
+        background: var(--silver);
+        border-radius: 10px;
+        position: relative;
+        box-shadow: 0 6px 0 rgba(0,0,0,0.35);
+      }
+      .overlay .mini-player::before,
+      .overlay .mini-player::after {
+        content: "";
+        position: absolute;
+        top: 16px;
+        width: 6px; height: 9px;
+        border-radius: 3px;
+        background: #14181d;
+      }
+      .overlay .mini-player::before { left: 12px; }
+      .overlay .mini-player::after { right: 12px; }
+      .overlay h1 {
+        margin: 0;
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+      }
+      .overlay p {
+        margin: 0;
+        color: #b9c4cd;
+        font-size: 14.5px;
+        line-height: 1.65;
+        max-width: 300px;
+      }
+      .overlay .final-score {
+        font-size: 54px;
+        font-weight: 800;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      .overlay .final-label {
+        font-size: 12px;
+        letter-spacing: 0.2em;
+        color: #98a4ae;
+        font-weight: 600;
+        margin-bottom: -8px;
+      }
+      .keys {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        color: #98a4ae;
+        font-size: 12.5px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      kbd {
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        color: #eef2f5;
+        background: #232b34;
+        border: 1px solid #39434e;
+        border-bottom-width: 3px;
+        border-radius: 6px;
+        padding: 2px 8px;
+      }
+      .primary-btn {
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        background: var(--silver);
+        color: #14181d;
+        font: inherit;
+        font-size: 17px;
+        font-weight: 800;
+        padding: 14px 42px;
+        min-height: 52px;
+        border-radius: 999px;
+        box-shadow: 0 6px 0 #7e8b94;
+        transition: transform 0.08s ease, box-shadow 0.08s ease;
+      }
+      .primary-btn:hover { transform: translateY(-1px); box-shadow: 0 7px 0 #7e8b94; }
+      .primary-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #7e8b94; }
+      /* ---------- Touch controls ---------- */
+      .touch-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .move-btn {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 16px;
+        min-height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .move-btn svg { width: 22px; height: 22px; }
+      .move-btn.pressed {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      /* ---------- Footer ---------- */
+      .foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .copy-btn {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 8px 14px;
+        min-height: 36px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .copy-btn:active { transform: scale(0.97); }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translate(-50%, 16px);
+        background: var(--ink);
+        color: var(--bg);
+        font-size: 14px;
+        font-weight: 600;
+        padding: 10px 18px;
+        border-radius: 999px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+        z-index: 10;
+        max-width: calc(100vw - 32px);
+        text-align: center;
+      }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+      @media (prefers-reduced-motion: reduce) {
+        .overlay, .primary-btn, .toast { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="hud" aria-label="游戏状态">
+        <div class="stat">
+          <div class="label">得分</div>
+          <div class="value" id="score">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">最高</div>
+          <div class="value" id="best">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">速度</div>
+          <div class="value" id="level">×1.0</div>
+        </div>
+        <button class="icon-btn" id="pauseBtn" type="button" aria-label="暂停或继续">
+          <svg id="pauseIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+        </button>
+      </section>
+
+      <section class="board-shell" id="boardShell">
+        <canvas id="game" aria-label="方块躲避游戏画面"></canvas>
+
+        <div class="overlay" id="overlay">
+          <div class="mini-player" aria-hidden="true"></div>
+          <h1 id="overlayTitle">方块躲避</h1>
+          <div class="final-label" id="finalLabel" hidden>本局得分</div>
+          <div class="final-score" id="finalScore" hidden>0</div>
+          <p id="overlayText">橙色方块会从上方不断掉下来，左右移动银色小方块，别被砸中。活得越久，掉得越快。</p>
+          <button class="primary-btn" id="startBtn" type="button">开始游戏</button>
+          <div class="keys">
+            <span><kbd>←</kbd> <kbd>→</kbd> 或 <kbd>A</kbd> <kbd>D</kbd> 移动</span>
+            <span><kbd>空格</kbd> 开始 / 暂停</span>
+            <span>手机可拖动或按住下方按钮</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="touch-controls" aria-label="移动按钮">
+        <button class="move-btn" id="leftBtn" type="button" aria-label="向左移动">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          左移
+        </button>
+        <button class="move-btn" id="rightBtn" type="button" aria-label="向右移动">
+          右移
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </section>
+
+      <footer class="foot">
+        <span>躲开一个 +10 分，擦身而过有惊险加分。</span>
+        <button class="copy-btn" id="copyBtn" type="button">复制完整代码</button>
+      </footer>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // ---------- DOM ----------
+        var shell = document.getElementById("boardShell");
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        var scoreEl = document.getElementById("score");
+        var bestEl = document.getElementById("best");
+        var levelEl = document.getElementById("level");
+        var overlay = document.getElementById("overlay");
+        var overlayTitle = document.getElementById("overlayTitle");
+        var overlayText = document.getElementById("overlayText");
+        var finalLabel = document.getElementById("finalLabel");
+        var finalScore = document.getElementById("finalScore");
+        var startBtn = document.getElementById("startBtn");
+        var pauseBtn = document.getElementById("pauseBtn");
+        var leftBtn = document.getElementById("leftBtn");
+        var rightBtn = document.getElementById("rightBtn");
+        var copyBtn = document.getElementById("copyBtn");
+        var toast = document.getElementById("toast");
+
+        // ---------- Logical play field (scaled to fit the canvas) ----------
+        var W = 420, H = 560;
+        var FLOOR = H - 26;
+
+        // ---------- State ----------
+        var state = "ready"; // ready | playing | paused | over
+        var score = 0, best = 0, dodged = 0, elapsed = 0;
+        var obstacles = [], particles = [], popups = [];
+        var spawnTimer = 0, shake = 0, flash = 0;
+        var keys = { left: false, right: false };
+        var dragX = null; // target center-x while dragging, in logical units
+        var lastTime = 0;
+
+        var player = {
+          w: 42, h: 42,
+          x: W / 2 - 21,
+          y: FLOOR - 42,
+          vx: 0,
+          tilt: 0
+        };
+
+        // ---------- Canvas sizing (crisp on retina) ----------
+        function resize() {
+          var rect = shell.getBoundingClientRect();
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(rect.width * dpr);
+          canvas.height = Math.round(rect.height * dpr);
+        }
+        window.addEventListener("resize", resize);
+        resize();
+
+        // ---------- Helpers ----------
+        function rand(min, max) { return min + Math.random() * (max - min); }
+        function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+        function speedFactor() { return 1 + elapsed / 28; } // ramps up over time
+
+        function showToast(msg) {
+          toast.textContent = msg;
+          toast.classList.add("show");
+          window.clearTimeout(showToast._t);
+          showToast._t = window.setTimeout(function () {
+            toast.classList.remove("show");
+          }, 2200);
+        }
+
+        // ---------- Tiny sound effects (WebAudio, created on first tap) ----------
+        var audioCtx = null;
+        function beep(freq, dur, type, gain) {
+          try {
+            if (!audioCtx) {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return;
+              audioCtx = new AC();
+            }
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            var osc = audioCtx.createOscillator();
+            var g = audioCtx.createGain();
+            osc.type = type || "sine";
+            osc.frequency.value = freq;
+            g.gain.setValueAtTime(gain || 0.05, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + dur);
+          } catch (e) { /* sound is optional */ }
+        }
+
+        // ---------- Game flow ----------
+        function reset() {
+          score = 0; dodged = 0; elapsed = 0;
+          obstacles = []; particles = []; popups = [];
+          spawnTimer = 0.35; shake = 0; flash = 0;
+          player.x = W / 2 - player.w / 2;
+          player.vx = 0; player.tilt = 0;
+          dragX = null;
+          updateHud();
+        }
+
+        function startGame() {
+          reset();
+          state = "playing";
+          overlay.classList.add("hidden");
+          beep(520, 0.09, "triangle", 0.05);
+        }
+
+        function pauseGame() {
+          if (state !== "playing") return;
+          state = "paused";
+          overlayTitle.textContent = "暂停一下";
+          finalLabel.hidden = true;
+          finalScore.hidden = true;
+          overlayText.textContent = "当前得分 " + score + "，休息好了继续躲。";
+          startBtn.textContent = "继续游戏";
+          overlay.classList.remove("hidden");
+        }
+
+        function resumeGame() {
+          if (state !== "paused") return;
+          state = "playing";
+          overlay.classList.add("hidden");
+        }
+
+        function gameOver() {
+          state = "over";
+          shake = 14; flash = 1;
+          if (score > best) best = score;
+          burst(player.x + player.w / 2, player.y + player.h / 2, "#c4ced4", 34);
+          beep(160, 0.35, "sawtooth", 0.07);
+          updateHud();
+          window.setTimeout(function () {
+            if (state !== "over") return;
+            overlayTitle.textContent = score >= best && score > 0 ? "新纪录！" : "被砸中了";
+            finalLabel.hidden = false;
+            finalScore.hidden = false;
+            finalScore.textContent = score;
+            overlayText.textContent =
+              "你躲开了 " + dodged + " 个方块，坚持了 " + elapsed.toFixed(1) + " 秒。" +
+              (score >= best && score > 0 ? "这是目前的最高分。" : "最高分是 " + best + "，再来一局？");
+            startBtn.textContent = "再来一局";
+            overlay.classList.remove("hidden");
+          }, 650);
+        }
+
+        function updateHud() {
+          scoreEl.textContent = score;
+          bestEl.textContent = best;
+          levelEl.textContent = "×" + speedFactor().toFixed(1);
+        }
+
+        function burst(x, y, color, count) {
+          for (var i = 0; i < count; i++) {
+            var a = Math.random() * Math.PI * 2;
+            var sp = rand(60, 340);
+            particles.push({
+              x: x, y: y,
+              vx: Math.cos(a) * sp,
+              vy: Math.sin(a) * sp - 120,
+              size: rand(3, 9),
+              life: rand(0.45, 0.95),
+              age: 0,
+              color: color
+            });
+          }
+        }
+
+        function spawnObstacle() {
+          var size = rand(30, 58);
+          // Occasionally drop a wide slab, but always leave room to escape.
+          if (Math.random() < 0.14) size = rand(76, 104);
+          obstacles.push({
+            x: rand(6, W - size - 6),
+            y: -size - 10,
+            w: size,
+            h: size * rand(0.82, 1.05),
+            vy: rand(215, 300) * speedFactor(),
+            rot: rand(-0.06, 0.06),
+            vr: rand(-0.25, 0.25),
+            scored: false,
+            nearMissChecked: false
+          });
+        }
+
+        // ---------- Update ----------
+        function update(dt) {
+          // Particles / popups / shake animate in every state.
+          var i, p;
+          for (i = particles.length - 1; i >= 0; i--) {
+            p = particles[i];
+            p.age += dt;
+            if (p.age >= p.life) { particles.splice(i, 1); continue; }
+            p.vy += 780 * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+          }
+          for (i = popups.length - 1; i >= 0; i--) {
+            popups[i].age += dt;
+            popups[i].y -= 44 * dt;
+            if (popups[i].age > 0.85) popups.splice(i, 1);
+          }
+          if (shake > 0) shake = Math.max(0, shake - 46 * dt);
+          if (flash > 0) flash = Math.max(0, flash - 2.4 * dt);
+
+          if (state !== "playing") return;
+
+          elapsed += dt;
+
+          // --- Player movement: keyboard / buttons, or drag target ---
+          var ACCEL = 2600, MAXV = 460, FRICTION = 9;
+          if (dragX !== null) {
+            var target = clamp(dragX - player.w / 2, 4, W - player.w - 4);
+            var dx = target - player.x;
+            player.vx = clamp(dx * 18, -MAXV * 1.7, MAXV * 1.7);
+            player.x += dx * Math.min(1, dt * 22);
+            player.x = clamp(player.x, 4, W - player.w - 4);
+          } else {
+            if (keys.left) player.vx -= ACCEL * dt;
+            if (keys.right) player.vx += ACCEL * dt;
+            if (!keys.left && !keys.right) {
+              player.vx -= player.vx * Math.min(1, FRICTION * dt);
+              if (Math.abs(player.vx) < 4) player.vx = 0;
+            }
+            player.vx = clamp(player.vx, -MAXV, MAXV);
+            player.x += player.vx * dt;
+            if (player.x < 4) { player.x = 4; player.vx = 0; }
+            if (player.x > W - player.w - 4) { player.x = W - player.w - 4; player.vx = 0; }
+          }
+          player.tilt += ((clamp(player.vx / MAXV, -1, 1) * 0.16) - player.tilt) * Math.min(1, dt * 14);
+
+          // --- Spawning (gets denser as speed rises) ---
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnObstacle();
+            var base = clamp(0.78 - elapsed * 0.008, 0.34, 0.78);
+            spawnTimer = base * rand(0.75, 1.25);
+          }
+
+          // --- Obstacles ---
+          var pad = 5; // forgiving hitbox
+          for (i = obstacles.length - 1; i >= 0; i--) {
+            var o = obstacles[i];
+            o.y += o.vy * dt;
+            o.rot += o.vr * dt;
+
+            // Collision (AABB)
+            if (
+              o.x + pad < player.x + player.w - pad &&
+              o.x + o.w - pad > player.x + pad &&
+              o.y + pad < player.y + player.h - pad &&
+              o.y + o.h - pad > player.y + pad
+            ) {
+              gameOver();
+              return;
+            }
+
+            // Near-miss bonus: passes beside the player, very close.
+            if (!o.nearMissChecked && o.y + o.h > player.y && o.y < player.y + player.h) {
+              o.nearMissChecked = true;
+              var gapLeft = player.x - (o.x + o.w);
+              var gapRight = o.x - (player.x + player.w);
+              var gap = Math.max(gapLeft, gapRight);
+              if (gap >= 0 && gap < 16) {
+                score += 5;
+                popups.push({ x: player.x + player.w / 2, y: player.y - 14, text: "惊险 +5", age: 0 });
+                beep(880, 0.07, "sine", 0.035);
+                updateHud();
+              }
+            }
+
+            // Dodged: fully past the floor line.
+            if (!o.scored && o.y > FLOOR) {
+              o.scored = true;
+              dodged += 1;
+              score += 10;
+              burst(o.x + o.w / 2, FLOOR, "#e4572e", 7);
+              updateHud();
+            }
+            if (o.y > H + 20) obstacles.splice(i, 1);
+          }
+
+          // Survival trickle: +1 per second.
+          if (Math.floor(elapsed) !== Math.floor(elapsed - dt)) {
+            score += 1;
+            updateHud();
+          }
+          levelEl.textContent = "×" + speedFactor().toFixed(1);
+        }
+
+        // ---------- Drawing ----------
+        function roundRect(x, y, w, h, r) {
+          r = Math.min(r, w / 2, h / 2);
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + w, y, x + w, y + h, r);
+          ctx.arcTo(x + w, y + h, x, y + h, r);
+          ctx.arcTo(x, y + h, x, y, r);
+          ctx.arcTo(x, y, x + w, y, r);
+          ctx.closePath();
+        }
+
+        function draw() {
+          var scaleX = canvas.width / W;
+          var scaleY = canvas.height / H;
+          ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+
+          if (shake > 0) {
+            ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
+          }
+
+          // Background
+          var grad = ctx.createLinearGradient(0, 0, 0, H);
+          grad.addColorStop(0, "#1b222b");
+          grad.addColorStop(1, "#12171e");
+          ctx.fillStyle = grad;
+          ctx.fillRect(-20, -20, W + 40, H + 40);
+
+          // Vertical guide lines (court feel), scrolling subtly while playing
+          ctx.strokeStyle = "rgba(196,206,212,0.07)";
+          ctx.lineWidth = 1;
+          var offset = state === "playing" ? (elapsed * 60) % 56 : 0;
+          for (var gx = 52; gx < W; gx += 52) {
+            ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, FLOOR); ctx.stroke();
+          }
+          ctx.strokeStyle = "rgba(196,206,212,0.045)";
+          for (var gy = -56 + offset; gy < FLOOR; gy += 56) {
+            ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+          }
+
+          // Floor
+          ctx.fillStyle = "#232c36";
+          ctx.fillRect(0, FLOOR, W, H - FLOOR);
+          ctx.fillStyle = "#c4ced4";
+          ctx.fillRect(0, FLOOR, W, 3);
+
+          // Obstacles
+          for (var i = 0; i < obstacles.length; i++) {
+            var o = obstacles[i];
+            ctx.save();
+            ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
+            ctx.rotate(o.rot);
+            ctx.fillStyle = "rgba(0,0,0,0.35)";
+            roundRect(-o.w / 2, -o.h / 2 + 5, o.w, o.h, 8); ctx.fill();
+            var og = ctx.createLinearGradient(0, -o.h / 2, 0, o.h / 2);
+            og.addColorStop(0, "#f0703f");
+            og.addColorStop(1, "#d94a22");
+            ctx.fillStyle = og;
+            roundRect(-o.w / 2, -o.h / 2, o.w, o.h, 8); ctx.fill();
+            // Hazard stripe
+            ctx.save();
+            roundRect(-o.w / 2, -o.h / 2, o.w, o.h, 8); ctx.clip();
+            ctx.fillStyle = "rgba(20,24,29,0.28)";
+            for (var sx = -o.w; sx < o.w; sx += 22) {
+              ctx.beginPath();
+              ctx.moveTo(sx, o.h / 2);
+              ctx.lineTo(sx + 11, o.h / 2);
+              ctx.lineTo(sx + 11 + o.h * 0.5, -o.h / 2);
+              ctx.lineTo(sx + o.h * 0.5, -o.h / 2);
+              ctx.closePath(); ctx.fill();
+            }
+            ctx.restore();
+            ctx.restore();
+          }
+
+          // Player (hidden once smashed)
+          if (state !== "over") {
+            ctx.save();
+            ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
+            ctx.rotate(player.tilt);
+            // shadow
+            ctx.fillStyle = "rgba(0,0,0,0.4)";
+            roundRect(-player.w / 2, -player.h / 2 + 6, player.w, player.h, 10); ctx.fill();
+            var pg = ctx.createLinearGradient(0, -player.h / 2, 0, player.h / 2);
+            pg.addColorStop(0, "#dde5ea");
+            pg.addColorStop(1, "#aebbc4");
+            ctx.fillStyle = pg;
+            roundRect(-player.w / 2, -player.h / 2, player.w, player.h, 10); ctx.fill();
+            // eyes look toward movement
+            var look = clamp(player.vx / 460, -1, 1) * 4;
+            ctx.fillStyle = "#14181d";
+            roundRect(-13 + look, -8, 7, 11, 3.5); ctx.fill();
+            roundRect(6 + look, -8, 7, 11, 3.5); ctx.fill();
+            // mouth
+            ctx.strokeStyle = "#14181d";
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.arc(look, 6, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Particles
+          for (var j = 0; j < particles.length; j++) {
+            var p = particles[j];
+            ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+          }
+          ctx.globalAlpha = 1;
+
+          // Score popups
+          ctx.font = "700 15px 'PingFang SC','Microsoft YaHei',sans-serif";
+          ctx.textAlign = "center";
+          for (var k = 0; k < popups.length; k++) {
+            var pp = popups[k];
+            ctx.globalAlpha = Math.max(0, 1 - pp.age / 0.85);
+            ctx.fillStyle = "#ffd166";
+            ctx.fillText(pp.text, pp.x, pp.y);
+          }
+          ctx.globalAlpha = 1;
+
+          // Hit flash
+          if (flash > 0) {
+            ctx.fillStyle = "rgba(228,87,46," + (flash * 0.28).toFixed(3) + ")";
+            ctx.fillRect(-20, -20, W + 40, H + 40);
+          }
+        }
+
+        // ---------- Main loop ----------
+        function frame(t) {
+          if (!lastTime) lastTime = t;
+          var dt = Math.min((t - lastTime) / 1000, 0.033);
+          lastTime = t;
+          update(dt);
+          draw();
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+
+        // ---------- Input: keyboard ----------
+        function isLeft(code) { return code === "ArrowLeft" || code === "KeyA"; }
+        function isRight(code) { return code === "ArrowRight" || code === "KeyD"; }
+
+        document.addEventListener("keydown", function (e) {
+          if (isLeft(e.code) || isRight(e.code) || e.code === "Space") e.preventDefault();
+          if (e.repeat) return;
+          if (isLeft(e.code)) { keys.left = true; leftBtn.classList.add("pressed"); }
+          if (isRight(e.code)) { keys.right = true; rightBtn.classList.add("pressed"); }
+          if (e.code === "Space" || e.code === "Enter") {
+            if (state === "ready" || state === "over") startGame();
+            else if (state === "playing") pauseGame();
+            else if (state === "paused") resumeGame();
+          }
+          if (e.code === "KeyP" || e.code === "Escape") {
+            if (state === "playing") pauseGame();
+            else if (state === "paused") resumeGame();
+          }
+        });
+        document.addEventListener("keyup", function (e) {
+          if (isLeft(e.code)) { keys.left = false; leftBtn.classList.remove("pressed"); }
+          if (isRight(e.code)) { keys.right = false; rightBtn.classList.remove("pressed"); }
+        });
+        window.addEventListener("blur", function () {
+          keys.left = keys.right = false;
+          leftBtn.classList.remove("pressed");
+          rightBtn.classList.remove("pressed");
+          if (state === "playing") pauseGame();
+        });
+
+        // ---------- Input: hold buttons ----------
+        function bindHold(btn, side) {
+          function on(e) {
+            e.preventDefault();
+            keys[side] = true;
+            btn.classList.add("pressed");
+            if (state === "ready" || state === "over") startGame();
+          }
+          function off(e) {
+            if (e) e.preventDefault();
+            keys[side] = false;
+            btn.classList.remove("pressed");
+          }
+          btn.addEventListener("pointerdown", on);
+          btn.addEventListener("pointerup", off);
+          btn.addEventListener("pointercancel", off);
+          btn.addEventListener("pointerleave", off);
+          btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        }
+        bindHold(leftBtn, "left");
+        bindHold(rightBtn, "right");
+
+        // ---------- Input: drag on the board ----------
+        function pointerToLogicalX(e) {
+          var rect = shell.getBoundingClientRect();
+          return (e.clientX - rect.left) / rect.width * W;
+        }
+        shell.addEventListener("pointerdown", function (e) {
+          if (state !== "playing") return;
+          dragX = pointerToLogicalX(e);
+          shell.setPointerCapture(e.pointerId);
+        });
+        shell.addEventListener("pointermove", function (e) {
+          if (dragX === null) return;
+          dragX = pointerToLogicalX(e);
+        });
+        function endDrag() { dragX = null; }
+        shell.addEventListener("pointerup", endDrag);
+        shell.addEventListener("pointercancel", endDrag);
+
+        // ---------- Buttons ----------
+        startBtn.addEventListener("click", function () {
+          if (state === "paused") resumeGame();
+          else startGame();
+          startBtn.blur();
+        });
+        pauseBtn.addEventListener("click", function () {
+          if (state === "playing") pauseGame();
+          else if (state === "paused") resumeGame();
+          else if (state === "ready" || state === "over") startGame();
+          pauseBtn.blur();
+        });
+
+        // Copy the full standalone HTML so it can be saved and run anywhere.
+        copyBtn.addEventListener("click", function () {
+          var code = "<!doctype html>\n" + document.documentElement.outerHTML;
+          function done() { showToast("完整代码已复制，存成 .html 就能打开玩"); }
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = code;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              document.execCommand("copy");
+              done();
+            } catch (e) {
+              showToast("复制没成功，换个浏览器再试试");
+            }
+            document.body.removeChild(ta);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).then(done, fallback);
+          } else {
+            fallback();
+          }
+          copyBtn.blur();
+        });
+
+        updateHud();
+      })();
+    </script>
+  </body>
+</html>

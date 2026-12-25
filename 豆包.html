@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方块躲避</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 0%, #1b2a4a, #070c17 70%);
+    font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    color: #e8eefc; user-select: none;
+  }
+  h1 { font-size: 18px; letter-spacing: 3px; margin: 0; color: #9fb6da; font-weight: 600; }
+  #wrap { position: relative; border-radius: 16px; overflow: hidden;
+          box-shadow: 0 22px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.07); }
+  canvas { display: block; }
+  #scoreTag { position: absolute; top: 12px; left: 14px; font-size: 13px;
+              color: #7f97bb; pointer-events: none; }
+  #scoreTag b { color: #7fd7ff; font-size: 16px; }
+  #hud { position: absolute; inset: 0; padding: 24px; text-align: center;
+         display: flex; flex-direction: column; align-items: center;
+         justify-content: center; gap: 10px;
+         background: rgba(7,12,22,.8); backdrop-filter: blur(3px); }
+  #hud.hide { display: none; }
+  #hud h2 { margin: 0; font-size: 22px; letter-spacing: 2px; }
+  #hud p { margin: 0; font-size: 13px; line-height: 1.9; color: #9fb0cf; }
+  .btn { margin-top: 8px; padding: 11px 30px; border: 0; border-radius: 999px;
+         cursor: pointer; background: linear-gradient(135deg, #59a4ff, #38d9c8);
+         color: #04101f; font-size: 14px; font-weight: 700; letter-spacing: 1px;
+         box-shadow: 0 8px 20px rgba(56,180,220,.35); }
+  .btn:active { transform: scale(.97); }
+</style>
+</head>
+<body>
+
+<h1>方 块 躲 避</h1>
+
+<div id="wrap">
+  <canvas id="cv" width="420" height="600"></canvas>
+  <div id="scoreTag">得分 <b id="sc">0</b></div>
+  <div id="hud">
+    <h2 id="hudTitle">准备开始</h2>
+    <p id="hudTips">← → 或 A D 左右移动<br>躲开从上方落下的红色方块</p>
+    <button class="btn" id="btn">开始游戏</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var W = cv.width, H = cv.height;
+  var hud = document.getElementById('hud');
+  var hudTitle = document.getElementById('hudTitle');
+  var hudTips = document.getElementById('hudTips');
+  var btn = document.getElementById('btn');
+  var scEl = document.getElementById('sc');
+
+  var player = { w: 46, h: 46, x: W / 2 - 23, y: H - 78, speed: 380 };
+  var blocks = [], keys = { left: false, right: false };
+  var running = false, score = 0, elapsed = 0, spawnTimer = 0, lastTime = 0;
+
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function spawnBlock() {
+    var w = 34 + Math.random() * 58;
+    var h = 22 + Math.random() * 22;
+    blocks.push({
+      x: Math.random() * (W - w), y: -h, w: w, h: h,
+      vy: Math.min(180 + elapsed * 13 + Math.random() * 70, 640)
+    });
+  }
+
+  function isHit(b) {                       // 判定内缩 5px，手感更宽容
+    var pad = 5;
+    return b.x + pad < player.x + player.w &&
+           b.x + b.w - pad > player.x &&
+           b.y + pad < player.y + player.h &&
+           b.y + b.h - pad > player.y;
+  }
+
+  function reset() {
+    blocks = []; score = 0; elapsed = 0; spawnTimer = 0.55; lastTime = 0;
+    player.x = W / 2 - player.w / 2;
+    scEl.textContent = '0';
+  }
+
+  function start() {
+    reset();
+    hud.classList.add('hide');
+    running = true;
+    requestAnimationFrame(loop);
+  }
+
+  function gameOver() {
+    running = false;
+    hudTitle.textContent = '游戏结束';
+    hudTips.innerHTML = '本局得分 <b style="color:#7fd7ff;font-size:18px">' +
+      score + '</b><br>按 空格 或点击按钮再来一局';
+    btn.textContent = '再来一局';
+    hud.classList.remove('hide');
+  }
+
+  function update(dt) {
+    var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    if (dir !== 0) {
+      player.x += dir * player.speed * dt;
+      if (player.x < 0) player.x = 0;
+      if (player.x > W - player.w) player.x = W - player.w;
+    }
+
+    elapsed += dt;
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnBlock();
+      spawnTimer = Math.max(0.25, 0.8 - elapsed * 0.018);
+    }
+
+    for (var i = blocks.length - 1; i >= 0; i--) {
+      var b = blocks[i];
+      b.y += b.vy * dt;
+      if (isHit(b)) { gameOver(); return; }
+      if (b.y > H) { blocks.splice(i, 1); score++; scEl.textContent = score; }
+    }
+  }
+
+  function draw() {
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#111c33'); bg.addColorStop(1, '#080e1b');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(96,140,210,.09)';
+    ctx.lineWidth = 1;
+    var step = 42, x, y;
+    for (x = 0; x <= W; x += step) {
+      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke();
+    }
+    for (y = 0; y <= H; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke();
+    }
+
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i];
+      var g = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+      g.addColorStop(0, '#ff9d7a'); g.addColorStop(1, '#e34439');
+      ctx.fillStyle = g;
+      ctx.shadowColor = 'rgba(255,90,72,.5)'; ctx.shadowBlur = 14;
+      roundRect(b.x, b.y, b.w, b.h, 6); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    var pg = ctx.createLinearGradient(player.x, player.y, player.x, player.y + player.h);
+    pg.addColorStop(0, '#8adcff'); pg.addColorStop(1, '#3b7bff');
+    ctx.fillStyle = pg;
+    ctx.shadowColor = 'rgba(96,180,255,.65)'; ctx.shadowBlur = 20;
+    roundRect(player.x, player.y, player.w, player.h, 11); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = 'rgba(255,255,255,.32)';
+    roundRect(player.x + 9, player.y + 8, player.w - 18, 7, 4); ctx.fill();
+  }
+
+  function loop(t) {
+    if (!running) return;
+    if (!lastTime) lastTime = t;
+    var dt = (t - lastTime) / 1000;
+    lastTime = t;
+    if (dt > 0.05) dt = 0.05;          // 切走标签页回来不会瞬移撞死
+    update(dt);
+    if (!running) return;
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') { keys.left = true; e.preventDefault(); }
+    if (k === 'arrowright' || k === 'd') { keys.right = true; e.preventDefault(); }
+    if (k === ' ' || k === 'enter') { e.preventDefault(); if (!running) start(); }
+  });
+
+  window.addEventListener('keyup', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') keys.left = false;
+    if (k === 'arrowright' || k === 'd') keys.right = false;
+  });
+
+  window.addEventListener('blur', function () { keys.left = false; keys.right = false; });
+  btn.addEventListener('click', function () { if (!running) start(); });
+
+  draw();
+})();
+</script>
+</body>
+</html>

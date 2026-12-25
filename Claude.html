@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>躲避方块</title>
+<meta name="claude:search" content="一个躲避落下方块的小游戏。玩家用键盘左右键或 A、D 键控制蓝色方块左右移动，手机上可以按住屏幕左右半边，躲开从上方落下的红色障碍，坚持越久分数越高，难度会逐渐增加。极简风格，支持浅色和深色模式。类似 dodge、躲避球一类的街机小游戏。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root {
+  --bg: #f5f3ee; --panel: #ffffff; --ink: #222222; --muted: #7a7a7a;
+  --player: #2b7de9; --obs: #e5484d; --line: #dcd8cf;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14161a; --panel: #1d2026; --ink: #eceef2; --muted: #8b919c;
+    --player: #5a9bff; --obs: #ff6b6f; --line: #2c313a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14161a; --panel: #1d2026; --ink: #eceef2; --muted: #8b919c;
+  --player: #5a9bff; --obs: #ff6b6f; --line: #2c313a;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 12px; overflow-x: hidden;
+}
+h1 { margin: 0; font-size: 20px; letter-spacing: 1px; }
+#c {
+  width: min(100%, 360px); max-height: 72vh; aspect-ratio: 2 / 3;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+p { margin: 0; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+<h1>躲避方块</h1>
+<canvas id="c" width="360" height="540"></canvas>
+<p>电脑：← → 或 A / D 移动，空格开始<br>手机：按住屏幕左半边或右半边移动</p>
+<script>
+(() => {
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const P = { w: 36, h: 36, x: W / 2 - 18, y: H - 36 - 16, speed: 320 };
+  const keys = { left: false, right: false };
+  let touchDir = 0, obs = [], score = 0, best = 0;
+  let state = 'ready', last = 0, spawn = 0, elapsed = 0;
+
+  try { best = +localStorage.getItem('dodge-best') || 0; } catch (e) {}
+
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  function start() {
+    obs = []; score = 0; elapsed = 0; spawn = 0;
+    P.x = W / 2 - P.w / 2; state = 'play';
+  }
+
+  function over() {
+    state = 'over';
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem('dodge-best', String(best)); } catch (e) {}
+    }
+  }
+
+  function update(dt) {
+    const dir = (keys.right || touchDir > 0 ? 1 : 0) - (keys.left || touchDir < 0 ? 1 : 0);
+    P.x = Math.max(0, Math.min(W - P.w, P.x + dir * P.speed * dt));
+
+    elapsed += dt;
+    score = Math.floor(elapsed * 10);
+
+    spawn -= dt;
+    if (spawn <= 0) {
+      const w = 24 + Math.random() * 40;
+      const boost = Math.min(2.2, 1 + elapsed * 0.025);
+      obs.push({ w, h: w * (0.7 + Math.random() * 0.5), x: Math.random() * (W - w), y: -40,
+                 vy: (150 + Math.random() * 90) * boost });
+      spawn = Math.max(0.25, 0.85 - elapsed * 0.012);
+    }
+
+    for (const o of obs) {
+      o.y += o.vy * dt;
+      const m = 3; // 判定宽容一点点
+      if (P.x + m < o.x + o.w && P.x + P.w - m > o.x &&
+          P.y + m < o.y + o.h && P.y + P.h - m > o.y) { over(); return; }
+    }
+    obs = obs.filter(o => o.y < H + 10);
+  }
+
+  function text(t, x, y, size, color, weight) {
+    ctx.fillStyle = color;
+    ctx.font = (weight || 'normal') + ' ' + size + 'px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(t, x, y);
+  }
+
+  function draw() {
+    const ink = css('--ink'), muted = css('--muted');
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.fillStyle = css('--obs');
+    for (const o of obs) ctx.fillRect(o.x, o.y, o.w, o.h);
+
+    ctx.fillStyle = css('--player');
+    ctx.fillRect(P.x, P.y, P.w, P.h);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = ink; ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.fillText('得分 ' + score, 14, 28);
+    ctx.textAlign = 'right'; ctx.fillStyle = muted; ctx.font = '14px system-ui, sans-serif';
+    ctx.fillText('最高 ' + best, W - 14, 28);
+
+    if (state !== 'play') {
+      ctx.fillStyle = css('--panel'); ctx.globalAlpha = 0.82;
+      ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+      if (state === 'ready') {
+        text('躲避方块', W / 2, H / 2 - 24, 30, ink, 'bold');
+        text('按空格或点击屏幕开始', W / 2, H / 2 + 16, 16, muted);
+      } else {
+        text('游戏结束', W / 2, H / 2 - 36, 30, ink, 'bold');
+        text('本局得分 ' + score, W / 2, H / 2 + 2, 18, ink);
+        text('按空格或点击屏幕重来', W / 2, H / 2 + 36, 16, muted);
+      }
+    }
+  }
+
+  function loop(t) {
+    const dt = Math.min(0.05, (t - last) / 1000 || 0);
+    last = t;
+    if (state === 'play') update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { keys.left = true; e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { keys.right = true; e.preventDefault(); }
+    else if (k === ' ' || k === 'Enter') { if (state !== 'play') start(); e.preventDefault(); }
+  });
+  addEventListener('keyup', e => {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = false;
+    if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = false;
+  });
+  addEventListener('blur', () => { keys.left = keys.right = false; touchDir = 0; });
+
+  function setTouch(e) {
+    const r = cv.getBoundingClientRect();
+    touchDir = (e.clientX - r.left) < r.width / 2 ? -1 : 1;
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (state !== 'play') { start(); return; }
+    setTouch(e);
+  });
+  cv.addEventListener('pointermove', e => { if (e.buttons || e.pressure > 0) { if (state === 'play') setTouch(e); } });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n =>
+    cv.addEventListener(n, () => { touchDir = 0; }));
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

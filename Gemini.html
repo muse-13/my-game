@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>方块躲避小游戏</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0f1117;
+      color: #e6e8ee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .hud {
+      width: 400px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    .hud span strong {
+      color: #5eead4;
+      font-size: 18px;
+    }
+
+    .game-wrapper {
+      position: relative;
+      width: 400px;
+      height: 600px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #262b38;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      background: #161922;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 17, 23, 0.82);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 28px;
+      color: #f8fafc;
+      letter-spacing: 2px;
+    }
+
+    .overlay p {
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    button {
+      background: #5eead4;
+      color: #0f172a;
+      border: none;
+      padding: 10px 28px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      background: #2dd4bf;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .tips {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>得分：<strong id="score">0</strong></span>
+    <span>最高分：<strong id="best">0</strong></span>
+  </div>
+
+  <div class="game-wrapper">
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+    <div class="overlay" id="overlay">
+      <h1 id="overlayTitle">方块躲避</h1>
+      <p id="overlayText">使用键盘 <b>← / →</b>（或 <b>A / D</b>）左右移动<br>躲避上方落下的障碍物</p>
+      <button id="startBtn">开始游戏</button>
+    </div>
+  </div>
+
+  <div class="tips">按空格键或点击按钮可快速重新开始</div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlayText = document.getElementById('overlayText');
+    const startBtn = document.getElementById('startBtn');
+
+    // 读取本地最高分
+    let bestScore = Number(localStorage.getItem('dodge_best_score')) || 0;
+    bestEl.textContent = bestScore;
+
+    // 游戏状态
+    let isRunning = false;
+    let animationId = null;
+    let score = 0;
+    let frameCount = 0;
+    let spawnRate = 45; // 生成间隔（帧）
+    let baseSpeed = 3.2;
+
+    // 玩家方块
+    const player = {
+      width: 36,
+      height: 36,
+      x: canvas.width / 2 - 18,
+      y: canvas.height - 60,
+      speed: 6.5,
+      color: '#5eead4'
+    };
+
+    // 按键状态
+    const keys = {
+      left: false,
+      right: false
+    };
+
+    // 障碍物数组
+    let obstacles = [];
+
+    function resetGame() {
+      score = 0;
+      frameCount = 0;
+      spawnRate = 45;
+      baseSpeed = 3.2;
+      obstacles = [];
+      player.x = canvas.width / 2 - player.width / 2;
+      scoreEl.textContent = '0';
+    }
+
+    function startGame() {
+      resetGame();
+      isRunning = true;
+      overlay.classList.add('hidden');
+      if (animationId) cancelAnimationFrame(animationId);
+      loop();
+    }
+
+    function gameOver() {
+      isRunning = false;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('dodge_best_score', bestScore);
+        bestEl.textContent = bestScore;
+      }
+      overlayTitle.textContent = '游戏结束';
+      overlayText.innerHTML = `本局得分：<strong>${score}</strong><br>最高纪录：<strong>${bestScore}</strong>`;
+      startBtn.textContent = '再来一局';
+      overlay.classList.remove('hidden');
+    }
+
+    function spawnObstacle() {
+      const width = 28 + Math.random() * 52; // 随机宽度
+      const height = 18 + Math.random() * 20; // 随机高度
+      const x = Math.random() * (canvas.width - width);
+      const speed = baseSpeed + Math.random() * 1.8;
+
+      obstacles.push({
+        x,
+        y: -height,
+        width,
+        height,
+        speed,
+        color: Math.random() > 0.5 ? '#fb7185' : '#f59e0b'
+      });
+    }
+
+    function isColliding(a, b) {
+      return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+      );
+    }
+
+    function update() {
+      frameCount++;
+
+      // 玩家左右移动
+      if (keys.left) player.x -= player.speed;
+      if (keys.right) player.x += player.speed;
+
+      // 边界限制
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.width > canvas.width) {
+        player.x = canvas.width - player.width;
+      }
+
+      // 随时间略微提高难度
+      if (frameCount % 300 === 0) {
+        baseSpeed = Math.min(baseSpeed + 0.45, 9.5);
+        spawnRate = Math.max(spawnRate - 3, 18);
+      }
+
+      // 生成障碍物
+      if (frameCount % spawnRate === 0) {
+        spawnObstacle();
+      }
+
+      // 更新障碍物并检测碰撞
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.y += obs.speed;
+
+        if (isColliding(player, obs)) {
+          gameOver();
+          return;
+        }
+
+        // 超出底部则移除并加分
+        if (obs.y > canvas.height) {
+          obstacles.splice(i, 1);
+          score++;
+          scoreEl.textContent = score;
+        }
+      }
+    }
+
+    function drawBackgroundGrid() {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBackgroundGrid();
+
+      // 绘制玩家方块（带轻微发光）
+      ctx.save();
+      ctx.shadowColor = player.color;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = player.color;
+      ctx.fillRect(player.x, player.y, player.width, player.height);
+      ctx.restore();
+
+      // 绘制障碍物
+      for (const obs of obstacles) {
+        ctx.fillStyle = obs.color;
+        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+      }
+    }
+
+    function loop() {
+      if (!isRunning) return;
+      update();
+      draw();
+      if (isRunning) {
+        animationId = requestAnimationFrame(loop);
+      }
+    }
+
+    // 键盘监听
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keys.left = true;
+      }
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keys.right = true;
+      }
+      if (e.code === 'Space' && !isRunning) {
+        e.preventDefault();
+        startGame();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keys.left = false;
+      }
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keys.right = false;
+      }
+    });
+
+    startBtn.addEventListener('click', startGame);
+
+    // 初始渲染一帧背景和玩家
+    draw();
+  </script>
+</body>
+</html>

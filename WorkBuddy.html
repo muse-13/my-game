@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方块躲避 · Dodge Square</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at 50% -10%, #1e293b, #020617 70%);
+    color: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    gap: 12px;
+    padding: 16px;
+    user-select: none;
+  }
+  .title { font-size: 20px; font-weight: 800; letter-spacing: 3px; }
+  .title span { color: #22d3ee; }
+  .hud {
+    width: 400px; max-width: 100%;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: #94a3b8;
+  }
+  .hud .item {
+    background: rgba(15, 23, 42, .7);
+    border: 1px solid rgba(148, 163, 184, .2);
+    padding: 6px 14px; border-radius: 10px;
+  }
+  .hud b { display: block; color: #22d3ee; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stage { position: relative; width: 400px; max-width: 100%; }
+  canvas {
+    display: block; width: 100%; height: auto; aspect-ratio: 2 / 3;
+    border-radius: 14px;
+    border: 1px solid rgba(34, 211, 238, .35);
+    box-shadow: 0 0 32px rgba(34, 211, 238, .12), inset 0 0 40px rgba(0, 0, 0, .4);
+    touch-action: none;
+  }
+  .overlay {
+    position: absolute; inset: 0;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(2, 6, 23, .74);
+    backdrop-filter: blur(3px);
+    border-radius: 14px; text-align: center; padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .panel { max-width: 300px; }
+  .panel h1 { font-size: 30px; margin-bottom: 10px; }
+  .panel h1 em { font-style: normal; color: #22d3ee; }
+  .panel p { font-size: 14px; line-height: 1.8; color: #94a3b8; margin-bottom: 18px; }
+  .panel .big { font-size: 46px; color: #22d3ee; font-weight: 800; margin: 4px 0; line-height: 1.1; }
+  button {
+    cursor: pointer; border: none; border-radius: 10px;
+    padding: 12px 28px; font-size: 15px; font-weight: 800; color: #06202a;
+    background: linear-gradient(135deg, #22d3ee, #818cf8);
+    box-shadow: 0 6px 22px rgba(34, 211, 238, .3);
+  }
+  button:active { transform: translateY(1px); }
+  .hint { font-size: 12px; color: #64748b; text-align: center; line-height: 1.9; }
+  kbd {
+    display: inline-block; padding: 1px 6px; border-radius: 5px;
+    border: 1px solid #334155; background: #0f172a; color: #cbd5e1;
+    font-family: inherit; font-size: 11px;
+  }
+</style>
+</head>
+<body>
+  <div class="title">方块<span>躲避</span></div>
+  <div class="hud">
+    <div class="item">分数<b id="score">0</b></div>
+    <div class="item">最高<b id="best">0</b></div>
+    <div class="item">等级<b id="level">1</b></div>
+  </div>
+  <div class="stage">
+    <canvas id="game"></canvas>
+    <div class="overlay show" id="overlay"></div>
+  </div>
+  <div class="hint">
+    <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>A</kbd> <kbd>D</kbd> 移动 · <kbd>空格</kbd> 开始 / 暂停 · 手机点击屏幕左右两侧<br>
+    躲开从上方落下的方块，活得越久等级越高
+  </div>
+
+<script>
+(function () {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const levelEl = document.getElementById('level');
+  const overlay = document.getElementById('overlay');
+
+  const W = 400, H = 600;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.scale(dpr, dpr);
+
+  function getBest() { try { return parseInt(localStorage.getItem('dodge_best') || '0', 10) || 0; } catch (e) { return 0; } }
+  function setBest(v) { try { localStorage.setItem('dodge_best', String(v)); } catch (e) {} }
+
+  let state = 'start';           // start | playing | paused | gameover
+  let lastTime = performance.now();
+  let score = 0, best = getBest(), elapsed = 0, spawnTimer = 0, shownScore = -1, shownLevel = -1;
+  let obstacles = [], particles = [];
+  const keys = { left: false, right: false };
+
+  const player = { w: 34, h: 34, x: (W - 34) / 2, y: H - 34 - 26, speed: 270 };
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function updateHud() {
+    const s = Math.floor(score), lv = 1 + Math.floor(elapsed / 12);
+    if (s !== shownScore) { scoreEl.textContent = s; shownScore = s; }
+    if (lv !== shownLevel) { levelEl.textContent = lv; shownLevel = lv; }
+    bestEl.textContent = best;
+  }
+
+  function showOverlay(type) {
+    overlay.classList.add('show');
+    if (type === 'start') {
+      overlay.innerHTML =
+        '<div class="panel"><h1>方块<em>躲避</em></h1>' +
+        '<p>用键盘左右移动蓝色方块<br>躲开不断落下的红色方块<br>撑得越久，分数越高</p>' +
+        '<button id="btn">开始游戏</button></div>';
+    } else if (type === 'gameover') {
+      overlay.innerHTML =
+        '<div class="panel"><h1>游戏<em>结束</em></h1>' +
+        '<p>本局得分</p><div class="big">' + Math.floor(score) + '</div>' +
+        '<p>最高纪录 ' + best + '</p><button id="btn">再来一局</button></div>';
+    } else if (type === 'paused') {
+      overlay.innerHTML =
+        '<div class="panel"><h1>已<em>暂停</em></h1>' +
+        '<p>按空格或点击下方按钮继续</p><button id="btn">继续游戏</button></div>';
+    }
+    document.getElementById('btn').onclick = () => {
+      if (state === 'paused') resume(); else start();
+    };
+  }
+  function hideOverlay() { overlay.classList.remove('show'); }
+
+  function reset() {
+    player.x = (W - player.w) / 2;
+    obstacles = []; particles = [];
+    score = 0; elapsed = 0; spawnTimer = 0.5;
+    shownScore = -1; shownLevel = -1;
+    keys.left = keys.right = false;
+    updateHud();
+  }
+
+  function start() {
+    reset();
+    state = 'playing';
+    hideOverlay();
+    lastTime = performance.now();
+  }
+  function pause() {
+    if (state !== 'playing') return;
+    state = 'paused';
+    showOverlay('paused');
+  }
+  function resume() {
+    if (state !== 'paused') return;
+    state = 'playing';
+    hideOverlay();
+    lastTime = performance.now();
+  }
+  function gameOver() {
+    if (state !== 'playing') return;
+    state = 'gameover';
+    const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, sp = rand(60, 260);
+      particles.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+                       life: rand(.4, .9), size: rand(3, 7), hue: 186 });
+    }
+    const s = Math.floor(score);
+    if (s > best) { best = s; setBest(best); }
+    updateHud();
+    showOverlay('gameover');
+  }
+
+  function spawnObstacle(mul) {
+    const w = rand(26, 46), h = rand(26, 46);
+    obstacles.push({
+      x: rand(6, W - w - 6), y: -h - 4,
+      w: w, h: h,
+      speed: rand(150, 220) * mul,
+      angle: rand(-0.2, 0.2), spin: rand(-0.7, 0.7),
+      hue: Math.random() < 0.5 ? rand(348, 360) : rand(0, 22)
+    });
+  }
+
+  function overlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function update(dt) {
+    elapsed += dt;
+    const level = 1 + Math.floor(elapsed / 12);
+    const mul = 1 + (level - 1) * 0.13;
+
+    const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    player.x = clamp(player.x + dir * player.speed * dt, 0, W - player.w);
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnObstacle(mul);
+      const base = Math.max(0.34, 0.92 - (level - 1) * 0.06);
+      spawnTimer = base * rand(0.75, 1.25);
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      o.y += o.speed * dt;
+      o.angle += o.spin * dt;
+      if (o.y > H + 20) { obstacles.splice(i, 1); score += 10; continue; }
+      if (overlap(player, o)) { gameOver(); return; }
+    }
+
+    score += dt * 6;
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 620 * dt; p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    updateHud();
+  }
+
+  function render() {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0f172a');
+    bg.addColorStop(1, '#171033');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const offset = (elapsed * 26) % 40;
+    ctx.strokeStyle = 'rgba(148,163,184,0.07)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = -40 + offset; y <= H; y += 40) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+
+    for (const o of obstacles) {
+      ctx.save();
+      ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
+      ctx.rotate(o.angle);
+      ctx.shadowColor = 'hsl(' + o.hue + ' 90% 60%)';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = 'hsl(' + o.hue + ' 85% 55%)';
+      roundRect(-o.w / 2, -o.h / 2, o.w, o.h, 6);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (state !== 'gameover') {
+      ctx.save();
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = '#22d3ee';
+      roundRect(player.x, player.y, player.w, player.h, 8);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      roundRect(player.x + 6, player.y + 5, player.w - 12, 6, 3);
+      ctx.fill();
+    }
+
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = 'hsl(' + p.hue + ' 90% 65%)';
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function loop(t) {
+    const dt = Math.min((t - lastTime) / 1000, 0.05);
+    lastTime = t;
+    if (state === 'playing') update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (['arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    if (k === 'arrowleft' || k === 'a') keys.left = true;
+    if (k === 'arrowright' || k === 'd') keys.right = true;
+    if (k === ' ' || k === 'enter') {
+      if (state === 'start' || state === 'gameover') start();
+      else if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+    }
+    if (k === 'p') { if (state === 'playing') pause(); else if (state === 'paused') resume(); }
+  });
+  window.addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') keys.left = false;
+    if (k === 'arrowright' || k === 'd') keys.right = false;
+  });
+  window.addEventListener('blur', () => { if (state === 'playing') pause(); });
+
+  canvas.addEventListener('pointerdown', e => {
+    if (state !== 'playing') { if (state === 'paused') resume(); else start(); return; }
+    const rect = canvas.getBoundingClientRect();
+    if (e.clientX - rect.left < rect.width / 2) keys.left = true; else keys.right = true;
+  });
+  const clearPointer = () => { keys.left = keys.right = false; };
+  canvas.addEventListener('pointerup', clearPointer);
+  canvas.addEventListener('pointercancel', clearPointer);
+  canvas.addEventListener('pointerleave', clearPointer);
+
+  bestEl.textContent = best;
+  showOverlay('start');
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

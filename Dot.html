@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方块闪避</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 20px;
+    display: grid; place-items: center;
+    background: #0b1324; color: #f3f7ff;
+    font-family: system-ui, "Microsoft YaHei", sans-serif;
+  }
+  main { width: min(100%, 420px, 58vh); }
+  h1 { margin: 0; font-size: 1.65rem; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  #score { color: #7ee8d5; font-variant-numeric: tabular-nums; }
+  canvas {
+    display: block; width: 100%; height: auto; margin: 12px 0;
+    border: 1px solid #3f5577; border-radius: 12px;
+    background: #14233a;
+  }
+  p { margin: 8px 0; color: #c1cee3; font-size: .9rem; }
+  button {
+    border: 0; border-radius: 8px; padding: 10px 16px;
+    background: #7ee8d5; color: #0b2527;
+    font: inherit; font-weight: bold; cursor: pointer;
+  }
+  button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>方块闪避</h1><span id="score">0 分</span></header>
+  <canvas id="game" width="360" height="480" aria-label="方块闪避游戏区"></canvas>
+  <p id="status" role="status">准备好了吗？</p>
+  <button id="start" type="button">开始游戏</button>
+  <p>← / → 或 A / D 移动，空格开始或重玩。</p>
+</main>
+<script>
+  const canvas = document.querySelector('#game');
+  const ctx = canvas.getContext('2d');
+  const scoreLabel = document.querySelector('#score');
+  const statusLabel = document.querySelector('#status');
+  const button = document.querySelector('#start');
+  const W = canvas.width, H = canvas.height;
+  const player = { x: 0, y: H - 54, w: 30, h: 30 };
+  const keys = new Set();
+  const movementKeys = ['ArrowLeft', 'ArrowRight', 'a', 'd'];
+  let obstacles = [], elapsed = 0, spawnIn = 0, score = 0;
+  let running = false, lastTime = null;
+
+  function showScore() {
+    scoreLabel.textContent = score + ' 分';
+  }
+
+  function start() {
+    player.x = (W - player.w) / 2;
+    obstacles = [];
+    elapsed = score = 0;
+    spawnIn = 0.45;
+    lastTime = null;
+    keys.clear();
+    showScore();
+    running = true;
+    statusLabel.textContent = '躲开橙色方块！';
+    button.textContent = '重新开始';
+    draw();
+  }
+
+  function overlaps(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x &&
+           a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function update(dt) {
+    elapsed += dt;
+    const left = keys.has('ArrowLeft') || keys.has('a');
+    const right = keys.has('ArrowRight') || keys.has('d');
+    player.x = Math.max(0, Math.min(W - player.w,
+      player.x + (Number(right) - Number(left)) * 300 * dt));
+
+    spawnIn -= dt;
+    if (spawnIn <= 0) {
+      const size = 24 + Math.random() * 24;
+      obstacles.push({ x: Math.random() * (W - size), y: -size,
+        w: size, h: size, speed: Math.min(330, 165 + elapsed * 4) });
+      spawnIn = Math.max(0.32, 0.8 - elapsed * 0.012);
+    }
+
+    // 撞到障碍就结束；每躲过一个障碍得 1 分。
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const block = obstacles[i];
+      block.y += block.speed * dt;
+      if (overlaps(player, block)) {
+        running = false;
+        statusLabel.textContent = '撞到了！本局 ' + score + ' 分。';
+        return;
+      }
+      if (block.y >= H) {
+        obstacles.splice(i, 1);
+        score++;
+        showScore();
+      }
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#203450';
+    for (let y = 23; y < H; y += 24) {
+      for (let x = 23; x < W; x += 24) ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.fillStyle = '#ff9a6c';
+    for (const block of obstacles) ctx.fillRect(block.x, block.y, block.w, block.h);
+    ctx.fillStyle = '#7ee8d5';
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+  }
+
+  function frame(now) {
+    if (running) {
+      // 避免切回标签页时，方块一下跳过很长一段距离。
+      const dt = lastTime === null ? 0 : Math.min((now - lastTime) / 1000, 0.033);
+      lastTime = now;
+      update(dt);
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('keydown', event => {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (movementKeys.includes(key)) {
+      event.preventDefault();
+      if (running) keys.add(key);
+    } else if (event.code === 'Space') {
+      event.preventDefault();
+      if (!running && !event.repeat) start();
+    }
+  });
+  window.addEventListener('keyup', event => {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    keys.delete(key);
+  });
+  window.addEventListener('blur', () => keys.clear());
+  document.addEventListener('visibilitychange', () => {
+    keys.clear();
+    lastTime = null;
+  });
+  button.addEventListener('click', start);
+
+  player.x = (W - player.w) / 2;
+  draw();
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
