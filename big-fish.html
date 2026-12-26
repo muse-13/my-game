@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>大鱼吃小鱼</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #04283f; touch-action: none; }
+  #game { display: block; width: 100%; height: 100%; }
+  .ui {
+    position: fixed; top: 12px; left: 12px; color: #fff;
+    font-family: "Microsoft YaHei", sans-serif; font-size: 18px;
+    text-shadow: 0 1px 3px rgba(0,0,0,.6); pointer-events: none; user-select: none;
+  }
+  .ui .sub { font-size: 13px; opacity: .85; margin-top: 4px; }
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: rgba(2, 20, 35, .82); color: #fff;
+    font-family: "Microsoft YaHei", sans-serif; text-align: center;
+  }
+  .overlay h1 { font-size: 34px; letter-spacing: 2px; }
+  .overlay p { font-size: 15px; opacity: .9; line-height: 1.8; }
+  .overlay .score { font-size: 22px; color: #ffd75e; }
+  .overlay button {
+    margin-top: 6px; padding: 10px 34px; font-size: 17px; cursor: pointer;
+    border: none; border-radius: 999px; background: #ffd75e; color: #123;
+    font-weight: bold; letter-spacing: 1px;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="ui" id="hud">
+  <div>得分：<span id="score">0</span></div>
+  <div class="sub">等级：<span id="level">1</span></div>
+  <div class="sub" id="lives">生命：❤️❤️❤️</div>
+</div>
+<div class="overlay" id="start">
+  <h1>大鱼吃小鱼</h1>
+  <p>用方向键 / 滑动屏幕 控制大鱼<br>
+     吃掉比自己小的鱼得分，<b>被比自己大的鱼碰到扣一条命</b>！<br>
+     每升 3 级大鱼变快，每升 7 级大鱼变多</p>
+  <button id="startBtn">开始游戏</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>被吃掉了！</h1>
+  <div class="score">最终得分：<span id="finalScore">0</span></div>
+  <p id="bestTip"></p>
+  <button id="restartBtn">再来一局</button>
+</div>
+
+<script>
+(() => {
+  const cvs = document.getElementById('game');
+  const ctx = cvs.getContext('2d');
+  const hud = { score: document.getElementById('score'), level: document.getElementById('level'), lives: document.getElementById('lives') };
+  const startOv = document.getElementById('start');
+  const overOv = document.getElementById('over');
+  const finalScoreEl = document.getElementById('finalScore');
+  const bestTip = document.getElementById('bestTip');
+
+  let W, H;
+  function resize() { W = cvs.width = innerWidth; H = cvs.height = innerHeight; }
+  addEventListener('resize', resize); resize();
+
+  const state = { running: false, score: 0, best: 0, level: 1, lives: 3, hitFlash: 0 };
+  const keys = {};
+  addEventListener('keydown', e => keys[e.key] = true);
+  addEventListener('keyup', e => keys[e.key] = false);
+
+  let touchTarget = null;
+  addEventListener('touchstart', e => touchTarget = e.touches[0], { passive: true });
+  addEventListener('touchmove', e => touchTarget = e.touches[0], { passive: true });
+  addEventListener('touchend', () => touchTarget = null, { passive: true });
+
+  let player, fishes, bubbles, particles;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const MAX_LIVES = 3;
+
+  // ---------- 音效（Web Audio 合成，无需外部文件） ----------
+  let actx;
+  function ensureAudio() {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  }
+  // 吃鱼咕噜声：两个短音阶 + 一点滑音
+  function playGulp() {
+    ensureAudio();
+    const t0 = actx.currentTime;
+    [[220, 0], [160, 0.09]].forEach(([freq, off]) => {
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq * 1.4, t0 + off);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.85, t0 + off + 0.07);
+      gain.gain.setValueAtTime(0.4, t0 + off);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + off + 0.12);
+      osc.connect(gain).connect(actx.destination);
+      osc.start(t0 + off); osc.stop(t0 + off + 0.14);
+    });
+  }
+  // 受伤：低沉短促的"咚"
+  function playHit() {
+    ensureAudio();
+    const t0 = actx.currentTime;
+    const osc = actx.createOscillator();
+    const gain = actx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(120, t0);
+    osc.frequency.exponentialRampToValueAtTime(60, t0 + 0.15);
+    gain.gain.setValueAtTime(0.6, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+    osc.connect(gain).connect(actx.destination);
+    osc.start(t0); osc.stop(t0 + 0.2);
+  }
+  // 升级提示：上扬两音
+  function playLevelUp() {
+    ensureAudio();
+    const t0 = actx.currentTime;
+    [[440, 0], [660, 0.1]].forEach(([freq, off]) => {
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, t0 + off);
+      gain.gain.setValueAtTime(0.18, t0 + off);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + off + 0.12);
+      osc.connect(gain).connect(actx.destination);
+      osc.start(t0 + off); osc.stop(t0 + off + 0.14);
+    });
+  }
+
+  // ---------- 等级规则 ----------
+  // 每 50 分升一级；每升 3 级大鱼变快；每升 7 级大鱼密度变高
+  function levelFromScore(score) { return 1 + Math.floor(score / 50); }
+  function bigFishSpeed(level) { return 1 + Math.floor(level / 3) * 0.6; } // 基础 1，每 3 级 +0.6
+  function bigFishCount(level) { return Math.min(4 + Math.floor(level / 7) * 3, 12); } // 基础 4，每 7 级 +3
+  function livesForLevel(level) { return Math.min(1 + Math.floor(level / 5), MAX_LIVES); } // 每 5 级 +1，封顶 3
+
+  function spawnBubble() {
+    bubbles.push({ x: rand(0, W), y: H + 10, r: rand(2, 7), s: rand(1, 3), a: rand(.15, .5) });
+  }
+
+  function makeEdgeFish(big) {
+    const size = big ? rand(player.r * 1.5, player.r * 2.4) : rand(Math.max(6, player.r * 0.3), player.r * 0.85);
+    const side = Math.floor(rand(0, 4));
+    let x, y;
+    if (side === 0) { x = -size; y = rand(0, H); }
+    else if (side === 1) { x = W + size; y = rand(0, H); }
+    else if (side === 2) { x = rand(0, W); y = -size; }
+    else { x = rand(0, W); y = H + size; }
+    const sp = (big ? bigFishSpeed(state.level) : rand(1, 2.2));
+    const ang = side === 0 ? 0 : side === 1 ? Math.PI : side === 2 ? Math.PI / 2 : -Math.PI / 2;
+    return { x, y, r: size, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, hue: big ? rand(280, 330) : rand(150, 220), wig: rand(0, 9), big };
+  }
+
+  // 按当前等级补满大鱼数量
+  function topUpBigFishes() {
+    const need = bigFishCount(state.level);
+    const have = fishes.filter(f => f.big).length;
+    for (let i = have; i < need; i++) fishes.push(makeEdgeFish(true));
+  }
+
+  function reset() {
+    player = { x: W / 2, y: H / 2, r: 22, vx: 0, vy: 0, hue: 18 };
+    fishes = []; bubbles = []; particles = [];
+    // 初始小群
+    for (let i = 0; i < 12; i++) fishes.push({ ...makeEdgeFish(false), x: rand(0, W), y: rand(0, H) });
+    topUpBigFishes();
+    for (let i = 0; i < 20; i++) spawnBubble();
+    state.score = 0; state.level = 1; state.lives = livesForLevel(1);
+  }
+
+  function update() {
+    const oldLevel = state.level;
+    const newLevel = levelFromScore(state.score);
+    if (newLevel > oldLevel) {
+      state.level = newLevel;
+      playLevelUp();
+      state.lives = Math.max(state.lives, livesForLevel(newLevel)); // 升级回血/加命
+      topUpBigFishes();
+      // 让大鱼加速
+      fishes.forEach(f => { if (f.big) { const s = bigFishSpeed(newLevel); const cur = Math.hypot(f.vx, f.vy) || 1; const k = s / cur; f.vx *= k; f.vy *= k; } });
+    }
+    hud.level.textContent = state.level;
+    hud.lives.textContent = '生命：' + '❤️'.repeat(state.lives) + '💔'.repeat(MAX_LIVES - state.lives);
+
+    // 玩家移动
+    const speed = 4.6;
+    let dx = 0, dy = 0;
+    if (keys.ArrowLeft || keys.a) dx -= 1;
+    if (keys.ArrowRight || keys.d) dx += 1;
+    if (keys.ArrowUp || keys.w) dy -= 1;
+    if (keys.ArrowDown || keys.s) dy += 1;
+    if (touchTarget) {
+      const tx = touchTarget.clientX, ty = touchTarget.clientY;
+      const mdx = tx - player.x, mdy = ty - player.y;
+      const md = Math.hypot(mdx, mdy);
+      if (md > 8) { dx = mdx / md; dy = mdy / md; }
+    }
+    const len = Math.hypot(dx, dy);
+    if (len > 0) { dx /= len; dy /= len; }
+    player.vx = dx * speed; player.vy = dy * speed;
+    player.x = Math.max(player.r, Math.min(W - player.r, player.x + player.vx));
+    player.y = Math.max(player.r, Math.min(H - player.r, player.y + player.vy));
+
+    // 小鱼
+    for (const f of fishes) {
+      f.x += f.vx; f.y += f.vy; f.wig += 0.15;
+      if (f.x < -f.r * 2 || f.x > W + f.r * 2 || f.y < -f.r * 2 || f.y > H + f.r * 2) {
+        Object.assign(f, makeEdgeFish(f.big));
+      }
+      const d = Math.hypot(f.x - player.x, f.y - player.y);
+      if (d < player.r + f.r * 0.4) {
+        if (f.big) { // 被大鱼碰到
+          state.lives--;
+          playHit();
+          state.hitFlash = 1;
+          burst(f.x, f.y, 'rgba(255,80,80,1)');
+          if (state.lives <= 0) { gameOver(); return; }
+          // 受伤：缩小 + 闪避到中心 + 击退大鱼
+          player.r = Math.max(14, player.r * 0.8);
+          f.x = W / 2 + (f.x > W / 2 ? 1 : -1) * (Math.max(W, H) * 0.45);
+          f.y = rand(H * 0.15, H * 0.85);
+          // 击退：反向推离
+          f.vx = (f.x - player.x) * 0.03; f.vy = (f.y - player.y) * 0.03;
+        } else {
+          state.score += Math.round(f.r);
+          player.r = Math.min(55, player.r + f.r * 0.05);
+          playGulp();
+          burst(f.x, f.y, `hsl(${f.hue} 70% 60%)`);
+          Object.assign(f, makeEdgeFish(false));
+        }
+      }
+    }
+
+    // 气泡 / 粒子
+    for (const b of bubbles) {
+      b.y -= b.s;
+      if (b.y < -b.r) Object.assign(b, { x: rand(0, W), y: H + 10, r: rand(2, 7), s: rand(1, 3), a: rand(.15, .5) });
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.life -= 0.03;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    if (state.hitFlash > 0) state.hitFlash = Math.max(0, state.hitFlash - 0.05);
+
+    hud.score.textContent = state.score;
+  }
+
+  function burst(x, y, color) {
+    for (let i = 0; i < 8; i++) {
+      const a = rand(0, Math.PI * 2), sp = rand(1, 3);
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color });
+    }
+  }
+
+  function fishShape(r, color, wig) {
+    ctx.save();
+    ctx.fillStyle = color;
+    const w = r * 1.6, h = r;
+    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.5, h * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    const tw = Math.sin(wig) * h * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.45, 0);
+    ctx.lineTo(-w * 0.95, -h * 0.45 + tw);
+    ctx.lineTo(-w * 0.95, h * 0.45 + tw);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.1, -h * 0.4);
+    ctx.lineTo(w * 0.05, -h * 0.75);
+    ctx.lineTo(w * 0.25, -h * 0.4);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(w * 0.25, -h * 0.12, h * 0.16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#123';
+    ctx.beginPath(); ctx.arc(w * 0.28, -h * 0.12, h * 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.4)';
+    ctx.lineWidth = Math.max(1, h * 0.05);
+    ctx.beginPath(); ctx.arc(w * 0.42, 0, h * 0.15, -0.5, 0.5); ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a5f8a'); g.addColorStop(1, '#04283f');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    ctx.save(); ctx.globalAlpha = 0.05;
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(W * (0.2 + i * 0.2), 0);
+      ctx.lineTo(W * (0.25 + i * 0.2), H);
+      ctx.lineTo(W * (0.3 + i * 0.2), H);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    for (const b of bubbles) {
+      ctx.strokeStyle = `rgba(255,255,255,${b.a})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    for (const f of fishes) {
+      const facing = f.vx >= 0 ? 1 : -1;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.scale(facing, 1);
+      fishShape(f.r, `hsl(${f.hue} 75% ${f.big ? 50 : 62}%)`, f.wig);
+      ctx.restore();
+    }
+
+    for (const p of particles) {
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 玩家
+    const pf = player.vx >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.scale(pf, 1);
+    ctx.shadowColor = 'rgba(255, 190, 60, .8)'; ctx.shadowBlur = 24;
+    fishShape(player.r, '#ffb340', performance.now() * 0.004);
+    ctx.restore();
+
+    // 受伤红色闪屏
+    if (state.hitFlash > 0) {
+      ctx.fillStyle = `rgba(255, 60, 60, ${state.hitFlash * 0.35})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  let last = 0;
+  function loop(t) {
+    if (!state.running) return;
+    if (t - last > 1000 / 60) { update(); last = t; }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function start() {
+    ensureAudio(); // 首次点击解锁音频
+    reset();
+    startOv.classList.add('hidden');
+    overOv.classList.add('hidden');
+    state.running = true;
+    last = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function gameOver() {
+    state.running = false;
+    if (state.score > state.best) { state.best = state.score; localStorage.setItem('bf_best', state.best); }
+    finalScoreEl.textContent = state.score;
+    bestTip.textContent = `历史最高：${state.best}`;
+    overOv.classList.remove('hidden');
+  }
+
+  document.getElementById('startBtn').onclick = start;
+  document.getElementById('restartBtn').onclick = start;
+  state.best = Number(localStorage.getItem('bf_best') || 0);
+})();
+</script>
+</body>
+</html>
