@@ -464,7 +464,7 @@ body::after {
       <p class="subtitle">STELLAR EXPRESS</p>
       <ul class="howto">
         <li><span class="dot lime"></span><span>收集 <b>能量包</b>，送回中央 <b>空间站</b> 交付得分（每包 100 分）</span></li>
-        <li><span class="dot cyan"></span><span>躲避移动的 <b>陨石</b>，每次碰撞损失 1 条命，共 3 条</span></li>
+        <li><span class="dot cyan"></span><span>躲避移动的 <b>陨石</b>，碰撞扣 1 命。初始及上限均为 3 命。<b>10、15、20 级各补 1 命，之后每 3 级补 1 命</b></span></li>
         <li><span class="dot pink"></span><span>分数越高，<b>陨石越多、越快</b></span></li>
         <li><span class="dot white"></span><span>方向键 / WASD 移动 · 手机在屏幕上<b>拖动</b>移动 · P 暂停</span></li>
       </ul>
@@ -692,14 +692,27 @@ body::after {
     return Math.min(3 + Math.floor((G.level - 1) * 1.6), 16);
   }
 
+  function lifeRewards(lv) {
+    if (lv < 10) return 0;
+    if (lv < 20) return 1 + Math.floor((lv - 10) / 5);
+    return 3 + Math.floor((lv - 20) / 3);
+  }
+
   function refreshLevel() {
     const lv = 1 + Math.floor(G.score / LEVEL_STEP);
     if (lv > G.level) {
+      const extra = Math.min(MAX_LIVES - G.lives, lifeRewards(lv) - lifeRewards(G.level));
+      G.lives += extra;
       G.level = lv;
       asteroidTimer = 0; // 立即开始补充新陨石
       G.shake = Math.max(G.shake, 6);
       sfxLevel();
-      showToast('危险等级 LV.' + lv + ' · 陨石更多更快');
+      if (extra) {
+        showToast('LV.' + lv + ' · 生命 +' + extra + ' · 现有 ' + G.lives + ' 条命', 2200);
+        burst(player.x, player.y, '#ff5c8a', 22, 135);
+      } else {
+        showToast('危险等级 LV.' + lv + ' · 陨石更多更快');
+      }
       updateHud(true);
     }
   }
@@ -866,6 +879,7 @@ body::after {
 
   function renderLives() {
     let html = '';
+    elLives.setAttribute('aria-label', '剩余生命 ' + G.lives);
     for (let i = 0; i < MAX_LIVES; i++) {
       html += '<i class="life' + (i < G.lives ? '' : ' empty') + '"></i>';
     }
