@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#05060f">
+  <meta name="description" content="《星际快递》—— 收集能量包、躲避陨石的霓虹像素风网页小游戏，支持键盘与触屏。">
+  <title>星际快递 · STELLAR EXPRESS</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="游戏画面"></canvas>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-corner hud-tl">
+      <div class="hud-label">SCORE</div>
+      <div class="hud-value" id="score">0</div>
+      <div class="hud-small">BEST <span id="best">0</span></div>
+      <div class="hud-small" id="levelLabel">危险 LV.1</div>
+    </div>
+
+    <div class="hud-corner hud-tr">
+      <div class="hud-label">LIVES</div>
+      <div class="lives" id="lives"></div>
+      <div class="hud-buttons">
+        <button id="btnMute" class="icon-btn" type="button" aria-label="音效开关">🔊</button>
+        <button id="btnPause" class="icon-btn" type="button" aria-label="暂停">Ⅱ</button>
+      </div>
+    </div>
+
+    <div class="hud-corner hud-bl">
+      <div class="hud-label">CARGO</div>
+      <div class="cargo" id="cargo">0/3</div>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- ================= 开始界面 ================= -->
+  <section class="overlay" id="screenStart">
+    <div class="panel">
+      <p class="kicker">NEON PIXEL ARCADE</p>
+      <h1 class="title">星际快递</h1>
+      <p class="subtitle">STELLAR EXPRESS</p>
+      <ul class="howto">
+        <li><span class="dot lime"></span><span>收集 <b>能量包</b>，送回中央 <b>空间站</b> 交付得分（每包 100 分）</span></li>
+        <li><span class="dot cyan"></span><span>躲避移动的 <b>陨石</b>，每次碰撞损失 1 条命，共 3 条</span></li>
+        <li><span class="dot pink"></span><span>分数越高，<b>陨石越多、越快</b></span></li>
+        <li><span class="dot white"></span><span>方向键 / WASD 移动 · 手机在屏幕上<b>拖动</b>移动 · P 暂停</span></li>
+      </ul>
+      <div class="bestline">最高分 <span class="num" id="startBest">0</span></div>
+      <button id="btnStart" class="btn btn-primary" type="button">开始配送</button>
+    </div>
+  </section>
+
+  <!-- ================= 暂停界面 ================= -->
+  <section class="overlay hidden" id="screenPause">
+    <div class="panel">
+      <h2 class="title small">已暂停</h2>
+      <p class="subtitle">PAUSED</p>
+      <div class="btnrow">
+        <button id="btnResume" class="btn btn-primary" type="button">继续</button>
+        <button id="btnRestartPause" class="btn btn-ghost" type="button">重新开始</button>
+      </div>
+      <p class="hint">按 <b>P</b> / <b>Esc</b> 也可继续</p>
+    </div>
+  </section>
+
+  <!-- ================= 游戏结束界面 ================= -->
+  <section class="overlay hidden" id="screenOver">
+    <div class="panel">
+      <h2 class="title small">飞船坠毁</h2>
+      <p class="subtitle">GAME OVER</p>
+      <div class="scorebox">
+        <div class="scoreline"><span>本局得分</span><b id="overScore">0</b></div>
+        <div class="scoreline"><span>最高分</span><b id="overBest">0</b></div>
+      </div>
+      <div id="newRecord" class="record hidden">★ 新纪录 ★</div>
+      <button id="btnRestart" class="btn btn-primary" type="button">再来一局</button>
+    </div>
+  </section>
+</div>
+
+<script src="js/game.js"></script>
+</body>
+</html>
