@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>浮光叠塔 · LUMEN STACK</title>
+  <style>
+    :root {
+      --panel: rgba(15, 18, 34, 0.42);
+      --border: rgba(255, 255, 255, 0.22);
+      --text: #ffffff;
+      --muted: rgba(255, 255, 255, 0.72);
+      --gold: #fde68a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14182e;
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: clamp(14px, 2.4vw, 22px) clamp(14px, 2.8vw, 26px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .score-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+
+    .floor-score {
+      font-size: clamp(40px, 8vw, 64px);
+      font-weight: 800;
+      line-height: 0.95;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .sub-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chip.streak {
+      color: var(--gold);
+      border-color: rgba(253, 230, 138, 0.45);
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: transform 0.14s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .hud-bottom {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 10px 16px max(16px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hint-pill {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.86);
+      letter-spacing: 0.04em;
+    }
+
+    /* Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(10, 12, 24, 0.42);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      z-index: 30;
+      transition: opacity 0.24s ease, visibility 0.24s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .overlay.over-dock {
+      align-items: flex-end;
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      pointer-events: none;
+      padding: 14px 16px max(16px, env(safe-area-inset-bottom));
+    }
+
+    .overlay.over-dock .card {
+      pointer-events: auto;
+      width: min(660px, 100%);
+      padding: 14px 18px;
+      border-radius: 22px;
+      background: rgba(14, 18, 34, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      text-align: left;
+    }
+
+    .over-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .over-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .over-head .title {
+      font-size: 20px;
+      letter-spacing: 0.05em;
+    }
+
+    .over-head .new-record {
+      margin-top: 0;
+      padding: 2px 10px;
+      font-size: 11px;
+    }
+
+    .overlay.over-dock .stat-grid {
+      margin: 0;
+      gap: 8px;
+    }
+
+    .overlay.over-dock .stat-box {
+      padding: 7px 8px;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .overlay.over-dock .stat-box .v {
+      font-size: 18px;
+      margin-top: 2px;
+    }
+
+    .overlay.over-dock .primary-btn {
+      width: auto;
+      min-width: 132px;
+      height: 46px;
+      padding: 0 22px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 560px) {
+      .overlay.over-dock .card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        text-align: center;
+      }
+      .over-head {
+        justify-content: center;
+      }
+      .overlay.over-dock .primary-btn {
+        width: 100%;
+      }
+    }
+
+    .card {
+      width: min(390px, 100%);
+      background: rgba(16, 20, 38, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 26px;
+      padding: clamp(24px, 4vw, 32px);
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.46);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: rgba(253, 230, 138, 0.14);
+      border: 1px solid rgba(253, 230, 138, 0.36);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 12px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: clamp(28px, 6vw, 38px);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      background: linear-gradient(135deg, #fff7ed 0%, #fde68a 48%, #f9a8d4 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .subtitle {
+      margin: 10px 0 22px;
+      font-size: 14px;
+      line-height: 1.65;
+      color: rgba(241, 245, 249, 0.82);
+    }
+
+    .primary-btn {
+      width: 100%;
+      height: 50px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #f59e0b 0%, #ec4899 100%);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 12px 26px rgba(236, 72, 153, 0.32);
+      transition: transform 0.14s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      width: 100%;
+      height: 44px;
+      margin-top: 10px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 18px 0 22px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 10px 6px;
+    }
+
+    .stat-box .k {
+      font-size: 11px;
+      color: rgba(226, 232, 240, 0.72);
+    }
+
+    .stat-box .v {
+      margin-top: 4px;
+      font-size: 21px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-box .v.gold {
+      color: var(--gold);
+    }
+
+    .new-record {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold);
+      background: rgba(253, 230, 138, 0.16);
+      border: 1px solid rgba(253, 230, 138, 0.44);
+      border-radius: 999px;
+      padding: 3px 12px;
+    }
+
+    .key-hint {
+      margin-top: 14px;
+      font-size: 12px;
+      color: rgba(226, 232, 240, 0.72);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" aria-label="浮光叠塔游戏画布"></canvas>
+
+  <header class="hud-top">
+    <div class="score-block">
+      <div class="floor-score" id="scoreVal">0</div>
+      <div class="sub-stats">
+        <span class="chip" id="bestChip">最高 0</span>
+        <span class="chip streak" id="streakChip" style="display: none;">完美 ×1</span>
+      </div>
+    </div>
+
+    <div class="actions-row">
+      <button class="icon-btn" id="pauseBtn" type="button" title="暂停 / 继续 (P)" aria-label="暂停或继续">
+        <svg id="pauseIcon" viewBox="0 0 24 24">
+          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+        </svg>
+      </button>
+      <button class="icon-btn" id="soundBtn" type="button" title="音效开关 (M)" aria-label="切换音效">
+        <svg id="soundIcon" viewBox="0 0 24 24">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <footer class="hud-bottom">
+    <div class="hint-pill" id="hintPill">点击屏幕或按 Space 落下石板</div>
+  </footer>
+
+  <!-- Start Overlay -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <span class="badge">LUMEN STACK</span>
+      <h1 class="title">浮光叠塔</h1>
+      <p class="subtitle">在黄昏与极光之间堆叠发光石板。精准对齐会奏响上升音阶，连续 5 次完美落位还会拓宽塔身。</p>
+      <button class="primary-btn" id="startBtn" type="button">开始筑塔</button>
+      <div class="key-hint">操作极简：点击画布任意位置或按 Space 落下<br />越往高处滑动越快，天空也会随高度渐变</div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="card">
+      <span class="badge">PAUSED</span>
+      <h2 class="title" style="font-size: 30px;">已暂停</h2>
+      <p class="subtitle" style="margin-bottom: 20px;">稍作歇息，再继续冲向更高星空。</p>
+      <button class="primary-btn" id="resumeBtn" type="button">继续筑塔</button>
+      <button class="secondary-btn" id="restartFromPauseBtn" type="button">重新开始</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay (bottom dock so the entire tower stays visible) -->
+  <div class="overlay over-dock hidden" id="overOverlay">
+    <div class="card">
+      <div class="over-info">
+        <div class="over-head">
+          <h2 class="title">塔身定格</h2>
+          <div id="newRecordBadge" class="new-record" style="display: none;">刷新最高楼层</div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="k">本局层数</div>
+            <div class="v gold" id="finalScore">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="k">历史最高</div>
+            <div class="v" id="finalBest">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="k">最高连击</div>
+            <div class="v" id="finalStreak">0</div>
+          </div>
+        </div>
+      </div>
+      <button class="primary-btn" id="retryBtn" type="button">再筑一座</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'lumen_stack_best_v1';
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const scoreVal = document.getElementById('scoreVal');
+      const bestChip = document.getElementById('bestChip');
+      const streakChip = document.getElementById('streakChip');
+      const hintPill = document.getElementById('hintPill');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const soundBtn = document.getElementById('soundBtn');
+      const soundIcon = document.getElementById('soundIcon');
+
+      const startOverlay = document.getElementById('startOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const overOverlay = document.getElementById('overOverlay');
+      const startBtn = document.getElementById('startBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const restartFromPauseBtn = document.getElementById('restartFromPauseBtn');
+      const retryBtn = document.getElementById('retryBtn');
+
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalBestEl = document.getElementById('finalBest');
+      const finalStreakEl = document.getElementById('finalStreak');
+      const newRecordBadge = document.getElementById('newRecordBadge');
+
+      function loadBest() {
+        try {
+          const v = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+          return Number.isFinite(v) && v > 0 ? v : 0;
+        } catch (e) {
+          return 0;
+        }
+      }
+
+      function saveBest(v) {
+        try {
+          localStorage.setItem(STORAGE_KEY, String(v));
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      // Warm harmonic Web Audio synthesizer
+      class ChimeAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          // Major pentatonic ascending across two octaves
+          this.scale = [
+            261.63, 293.66, 329.63, 392.00, 440.00,
+            523.25, 587.33, 659.25, 783.99, 880.00,
+            1046.50
+          ];
+        }
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+        toggle() {
+          this.muted = !this.muted;
+          return this.muted;
+        }
+        tone(freq, dur, type = 'sine', vol = 0.08, slide = null) {
+          const ac = this.ensure();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slide), now + dur);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.03);
+        }
+        place() {
+          this.tone(196, 0.09, 'triangle', 0.07, 150);
+        }
+        slice() {
+          this.tone(320, 0.08, 'sine', 0.05, 190);
+        }
+        perfect(streak) {
+          const idx = Math.min(this.scale.length - 1, Math.max(0, streak - 1));
+          const f = this.scale[idx];
+          this.tone(f, 0.34, 'sine', 0.10);
+          this.tone(f * 2, 0.18, 'triangle', 0.035);
+        }
+        expand() {
+          [523.25, 659.25, 783.99].forEach((f, i) => {
+            setTimeout(() => this.tone(f, 0.25, 'sine', 0.08), i * 65);
+          });
+        }
+        gameOver() {
+          this.tone(246.94, 0.25, 'triangle', 0.08, 174.61);
+          setTimeout(() => this.tone(196.00, 0.38, 'sine', 0.08, 130.81), 130);
+        }
+      }
+
+      const audio = new ChimeAudio();
+
+      // Viewport & isometric projection parameters
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let blockScale = 1;
+      const BASE_SIZE = 128;
+      const BLOCK_H = 26;
+      const ISO_COS = 0.866;
+      const ISO_SIN = 0.5;
+      const SWING_LIMIT = 175;
+      const PERFECT_TOL = 7.2;
+
+      // Sky gradient palettes interpolated smoothly with tower height
+      const SKY_STOPS = [
+        { level: 0,  top: [44, 62, 108],  mid: [148, 114, 158], bot: [244, 184, 148] }, // Dawn peach
+        { level: 12, top: [30, 38, 86],   mid: [112, 68, 128],  bot: [232, 124, 118] }, // Warm sunset
+        { level: 26, top: [18, 22, 58],   mid: [62, 46, 104],   bot: [158, 92, 146]  }, // Twilight violet
+        { level: 42, top: [10, 18, 42],   mid: [24, 58, 88],    bot: [56, 138, 132]  }, // Aurora teal
+        { level: 60, top: [6, 9, 24],     mid: [18, 26, 56],    bot: [42, 60, 112]   }  // Starlight cosmos
+      ];
+
+      let stars = [];
+      function initStars() {
+        stars = [];
+        const count = Math.min(110, Math.max(55, Math.floor((width * height) / 11000)));
+        for (let i = 0; i < count; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: Math.random() * 1.4 + 0.4,
+            a: Math.random() * 0.55 + 0.2,
+            sp: Math.random() * 1.4 + 0.6,
+            ph: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      // Game State
+      let state = 'start'; // 'start' | 'playing' | 'paused' | 'over'
+      let score = 0;
+      let bestScore = loadBest();
+      let streak = 0;
+      let maxStreak = 0;
+      let baseHue = 24;
+
+      // Stack holds placed blocks: { x, z, w, d, y, hue }
+      let stack = [];
+      let active = null; // moving slab: { x, z, w, d, y, axis: 'x'|'z', dir: 1|-1, speed, hue }
+      let debris = [];   // falling cut slabs: { x, z, w, d, y, vy, vx, vz, hue, alpha, rot }
+      let ripples = [];  // perfect drop shockwaves: { x, z, w, d, y, life }
+      let popups = [];   // floating text
+
+      let camY = 0;
+      let targetCamY = 0;
+      let camZoom = 1;
+      let targetCamZoom = 1;
+      let shakeTime = 0;
+      let shakeMag = 0;
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function lerpColor(c1, c2, t) {
+        return [
+          Math.round(lerp(c1[0], c2[0], t)),
+          Math.round(lerp(c1[1], c2[1], t)),
+          Math.round(lerp(c1[2], c2[2], t))
+        ];
+      }
+
+      function getSkyColors(level) {
+        for (let i = 0; i < SKY_STOPS.length - 1; i++) {
+          const a = SKY_STOPS[i];
+          const b = SKY_STOPS[i + 1];
+          if (level <= b.level) {
+            const t = Math.max(0, Math.min(1, (level - a.level) / (b.level - a.level)));
+            return {
+              top: lerpColor(a.top, b.top, t),
+              mid: lerpColor(a.mid, b.mid, t),
+              bot: lerpColor(a.bot, b.bot, t)
+            };
+          }
+        }
+        const last = SKY_STOPS[SKY_STOPS.length - 1];
+        return { top: last.top, mid: last.mid, bot: last.bot };
+      }
+
+      function blockHue(level) {
+        return (baseHue + level * 7.5) % 360;
+      }
+
+      function project(x, y, z) {
+        const sc = blockScale * camZoom;
+        const sx = width * 0.5 + (x - z) * ISO_COS * sc;
+        const anchorY = height * 0.64;
+        const sy = anchorY + (x + z) * ISO_SIN * sc - (y - camY) * sc;
+        return { x: sx, y: sy };
+      }
+
+      function drawIsoBox(x, y, z, w, d, h, hue, alpha = 1) {
+        if (alpha <= 0.01) return;
+        const hw = w * 0.5;
+        const hd = d * 0.5;
+
+        const pTopN = project(x - hw, y + h, z - hd);
+        const pTopE = project(x + hw, y + h, z - hd);
+        const pTopS = project(x + hw, y + h, z + hd);
+        const pTopW = project(x - hw, y + h, z + hd);
+
+        const pBotE = project(x + hw, y, z - hd);
+        const pBotS = project(x + hw, y, z + hd);
+        const pBotW = project(x - hw, y, z + hd);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Top face (brightest)
+        ctx.beginPath();
+        ctx.moveTo(pTopN.x, pTopN.y);
+        ctx.lineTo(pTopE.x, pTopE.y);
+        ctx.lineTo(pTopS.x, pTopS.y);
+        ctx.lineTo(pTopW.x, pTopW.y);
+        ctx.closePath();
+        ctx.fillStyle = `hsl(${hue}, 78%, 70%)`;
+        ctx.fill();
+        ctx.strokeStyle = `hsla(${hue}, 90%, 90%, 0.42)`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Left face (medium)
+        ctx.beginPath();
+        ctx.moveTo(pTopW.x, pTopW.y);
+        ctx.lineTo(pTopS.x, pTopS.y);
+        ctx.lineTo(pBotS.x, pBotS.y);
+        ctx.lineTo(pBotW.x, pBotW.y);
+        ctx.closePath();
+        ctx.fillStyle = `hsl(${hue}, 64%, 52%)`;
+        ctx.fill();
+
+        // Right face (deepest)
+        ctx.beginPath();
+        ctx.moveTo(pTopS.x, pTopS.y);
+        ctx.lineTo(pTopE.x, pTopE.y);
+        ctx.lineTo(pBotE.x, pBotE.y);
+        ctx.lineTo(pBotS.x, pBotS.y);
+        ctx.closePath();
+        ctx.fillStyle = `hsl(${hue}, 58%, 38%)`;
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawRipple(rp) {
+        const hw = rp.w * 0.5 + (1 - rp.life) * 28;
+        const hd = rp.d * 0.5 + (1 - rp.life) * 28;
+        const pN = project(rp.x - hw, rp.y, rp.z - hd);
+        const pE = project(rp.x + hw, rp.y, rp.z - hd);
+        const pS = project(rp.x + hw, rp.y, rp.z + hd);
+        const pW = project(rp.x - hw, rp.y, rp.z + hd);
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, rp.life * 0.9);
+        ctx.beginPath();
+        ctx.moveTo(pN.x, pN.y);
+        ctx.lineTo(pE.x, pE.y);
+        ctx.lineTo(pS.x, pS.y);
+        ctx.lineTo(pW.x, pW.y);
+        ctx.closePath();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3 * rp.life + 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        blockScale = Math.max(0.72, Math.min(1.22, Math.min(width, height) / 560));
+        initStars();
+      }
+
+      function syncHUD() {
+        scoreVal.textContent = score;
+        bestChip.textContent = `最高 ${bestScore}`;
+        if (streak >= 1 && state === 'playing') {
+          streakChip.style.display = 'inline-block';
+          streakChip.textContent = `完美 ×${streak}`;
+        } else {
+          streakChip.style.display = 'none';
+        }
+        hintPill.style.opacity = state === 'playing' ? '1' : '0';
+      }
+
+      function updateIcons() {
+        pauseIcon.innerHTML = state === 'paused'
+          ? '<polygon points="6 4 20 12 6 20 6 4"></polygon>'
+          : '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>';
+        soundIcon.innerHTML = audio.muted
+          ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>'
+          : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+      }
+
+      function spawnNextSlab() {
+        const top = stack[stack.length - 1];
+        const level = stack.length;
+        const axis = level % 2 === 1 ? 'x' : 'z';
+        const dir = level % 4 < 2 ? -1 : 1;
+        // Slow welcoming start, smoothly accelerates with height
+        const speed = Math.min(285, 118 + level * 4.2 + Math.pow(level / 32, 1.4) * 30);
+
+        active = {
+          x: axis === 'x' ? -dir * SWING_LIMIT : top.x,
+          z: axis === 'z' ? -dir * SWING_LIMIT : top.z,
+          w: top.w,
+          d: top.d,
+          y: top.y + BLOCK_H,
+          axis,
+          dir,
+          speed,
+          hue: blockHue(level)
+        };
+      }
+
+      function resetGame() {
+        score = 0;
+        streak = 0;
+        maxStreak = 0;
+        baseHue = Math.floor(Math.random() * 45) + 12;
+        stack = [
+          // Deep pedestal base
+          { x: 0, z: 0, w: BASE_SIZE, d: BASE_SIZE, y: -BLOCK_H * 2, hue: blockHue(-1) },
+          { x: 0, z: 0, w: BASE_SIZE, d: BASE_SIZE, y: -BLOCK_H, hue: blockHue(-0.5) },
+          { x: 0, z: 0, w: BASE_SIZE, d: BASE_SIZE, y: 0, hue: blockHue(0) }
+        ];
+        debris = [];
+        ripples = [];
+        popups = [];
+        camY = 0;
+        targetCamY = 0;
+        camZoom = 1;
+        targetCamZoom = 1;
+        shakeTime = 0;
+        shakeMag = 0;
+        spawnNextSlab();
+        syncHUD();
+      }
+
+      function startGame() {
+        audio.ensure();
+        resetGame();
+        state = 'playing';
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        overOverlay.classList.add('hidden');
+        updateIcons();
+        syncHUD();
+      }
+
+      function togglePause() {
+        if (state === 'playing') {
+          state = 'paused';
+          pauseOverlay.classList.remove('hidden');
+          updateIcons();
+        } else if (state === 'paused') {
+          state = 'playing';
+          pauseOverlay.classList.add('hidden');
+          updateIcons();
+          lastTime = performance.now();
+        }
+      }
+
+      function triggerGameOver() {
+        state = 'over';
+        audio.gameOver();
+        const isNew = score > bestScore;
+        if (isNew) {
+          bestScore = score;
+          saveBest(bestScore);
+        }
+        // Frame the entire tower cleanly above the bottom score dock
+        const minY = -BLOCK_H * 2;
+        const maxY = (score + 1) * BLOCK_H;
+        const towerSpanY = Math.max(BLOCK_H * 7, maxY - minY);
+        const topMargin = 86;
+        const dockHeight = window.innerWidth <= 560 ? 185 : 132;
+        const availH = Math.max(180, height - topMargin - dockHeight);
+        // Project anchor is at 0.64 * height, so shift camera up to center tower in visible band
+        const idealZoom = (availH * 0.78) / (towerSpanY * Math.max(0.55, blockScale));
+        targetCamZoom = Math.max(0.32, Math.min(1, idealZoom));
+        const midY = (minY + maxY) * 0.5;
+        const visibleCenterY = topMargin + availH * 0.5;
+        const anchorOffsetY = (height * 0.64 - visibleCenterY) / Math.max(0.25, blockScale * targetCamZoom);
+        targetCamY = midY - anchorOffsetY;
+
+        finalScoreEl.textContent = score;
+        finalBestEl.textContent = bestScore;
+        finalStreakEl.textContent = maxStreak;
+        newRecordBadge.style.display = isNew ? 'inline-block' : 'none';
+        overOverlay.classList.remove('hidden');
+        syncHUD();
+      }
+
+      function addPopup(x, y, z, text, color) {
+        const pt = project(x, y, z);
+        popups.push({ x: pt.x, y: pt.y - 16, text, color, life: 1 });
+      }
+
+      function dropActiveSlab() {
+        if (state !== 'playing' || !active) return;
+        const top = stack[stack.length - 1];
+        const a = active;
+        const isX = a.axis === 'x';
+
+        const delta = isX ? a.x - top.x : a.z - top.z;
+        const absDelta = Math.abs(delta);
+        const size = isX ? top.w : top.d;
+
+        if (absDelta <= PERFECT_TOL) {
+          // Perfect drop!
+          streak += 1;
+          maxStreak = Math.max(maxStreak, streak);
+          let nw = top.w;
+          let nd = top.d;
+          let nx = top.x;
+          let nz = top.z;
+
+          // Reward every 5 consecutive perfect drops by widening slightly
+          if (streak % 5 === 0 && (nw < BASE_SIZE || nd < BASE_SIZE)) {
+            const gain = 10;
+            if (nw <= nd) nw = Math.min(BASE_SIZE, nw + gain);
+            else nd = Math.min(BASE_SIZE, nd + gain);
+            audio.expand();
+            addPopup(nx, a.y + BLOCK_H + 14, nz, `连击×${streak} 拓宽!`, '#fde68a');
+          } else {
+            audio.perfect(streak);
+            if (streak >= 2) {
+              addPopup(nx, a.y + BLOCK_H + 10, nz, `完美 ×${streak}`, '#fde68a');
+            }
+          }
+
+          stack.push({ x: nx, z: nz, w: nw, d: nd, y: a.y, hue: a.hue });
+          ripples.push({ x: nx, z: nz, w: nw, d: nd, y: a.y + BLOCK_H + 0.5, life: 1 });
+          shakeMag = 2.6;
+          shakeTime = 0.08;
+        } else if (absDelta >= size) {
+          // Complete miss!
+          debris.push({
+            x: a.x, z: a.z, w: a.w, d: a.d, y: a.y,
+            vx: isX ? Math.sign(delta) * 45 : 0,
+            vz: !isX ? Math.sign(delta) * 45 : 0,
+            vy: -40,
+            hue: a.hue,
+            alpha: 1
+          });
+          active = null;
+          triggerGameOver();
+          return;
+        } else {
+          // Partial overlap -> slice off overhang
+          streak = 0;
+          const overlap = size - absDelta;
+          const cutSize = absDelta;
+
+          const newW = isX ? overlap : top.w;
+          const newD = !isX ? overlap : top.d;
+          const newX = isX ? top.x + delta * 0.5 : top.x;
+          const newZ = !isX ? top.z + delta * 0.5 : top.z;
+
+          const cutX = isX ? newX + Math.sign(delta) * (overlap * 0.5 + cutSize * 0.5) : top.x;
+          const cutZ = !isX ? newZ + Math.sign(delta) * (overlap * 0.5 + cutSize * 0.5) : top.z;
+          const cutW = isX ? cutSize : top.w;
+          const cutD = !isX ? cutSize : top.d;
+
+          stack.push({ x: newX, z: newZ, w: newW, d: newD, y: a.y, hue: a.hue });
+          debris.push({
+            x: cutX, z: cutZ, w: cutW, d: cutD, y: a.y,
+            vx: isX ? Math.sign(delta) * 55 : 0,
+            vz: !isX ? Math.sign(delta) * 55 : 0,
+            vy: -30,
+            hue: a.hue,
+            alpha: 1
+          });
+          audio.place();
+          audio.slice();
+        }
+
+        score += 1;
+        targetCamY = score * BLOCK_H;
+        spawnNextSlab();
+        syncHUD();
+      }
+
+      function update(dt) {
+        if (state === 'paused') return;
+
+        // Smooth camera tracking
+        camY += (targetCamY - camY) * Math.min(1, dt * 6);
+        camZoom += (targetCamZoom - camZoom) * Math.min(1, dt * 4.5);
+
+        if (shakeTime > 0) {
+          shakeTime -= dt;
+          if (shakeTime <= 0) shakeMag = 0;
+        }
+
+        if (state === 'playing' && active) {
+          if (active.axis === 'x') {
+            active.x += active.dir * active.speed * dt;
+            if (active.x > SWING_LIMIT) {
+              active.x = SWING_LIMIT;
+              active.dir = -1;
+            } else if (active.x < -SWING_LIMIT) {
+              active.x = -SWING_LIMIT;
+              active.dir = 1;
+            }
+          } else {
+            active.z += active.dir * active.speed * dt;
+            if (active.z > SWING_LIMIT) {
+              active.z = SWING_LIMIT;
+              active.dir = -1;
+            } else if (active.z < -SWING_LIMIT) {
+              active.z = -SWING_LIMIT;
+              active.dir = 1;
+            }
+          }
+        } else if (state === 'start' && active) {
+          // Gentle floating idle motion on title screen
+          const t = performance.now() * 0.001;
+          active.x = Math.sin(t * 0.9) * 55;
+        }
+
+        // Falling sliced debris
+        for (const d of debris) {
+          d.vy -= 520 * dt;
+          d.y += d.vy * dt;
+          d.x += d.vx * dt;
+          d.z += d.vz * dt;
+          d.alpha -= dt * 0.72;
+        }
+        debris = debris.filter((d) => d.alpha > 0.02);
+
+        // Ripples
+        for (const rp of ripples) {
+          rp.life -= dt * 2.1;
+        }
+        ripples = ripples.filter((rp) => rp.life > 0);
+
+        // Popups
+        for (const pop of popups) {
+          pop.y -= 36 * dt;
+          pop.life -= dt * 1.2;
+        }
+        popups = popups.filter((pop) => pop.life > 0);
+      }
+
+      function draw() {
+        const skyLevel = state === 'over' ? Math.max(0, score * 0.7) : score;
+        const sky = getSkyColors(skyLevel);
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+        bgGrad.addColorStop(0, `rgb(${sky.top.join(',')})`);
+        bgGrad.addColorStop(0.54, `rgb(${sky.mid.join(',')})`);
+        bgGrad.addColorStop(1, `rgb(${sky.bot.join(',')})`);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Subtle twinkling stars intensify as you climb higher
+        const starBoost = Math.min(1, 0.25 + score / 45);
+        const now = performance.now() * 0.001;
+        for (const s of stars) {
+          const tw = 0.65 + 0.35 * Math.sin(now * s.sp + s.ph);
+          ctx.fillStyle = `rgba(255, 255, 255, ${(s.a * tw * starBoost).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        if (shakeTime > 0 && shakeMag > 0) {
+          ctx.translate((Math.random() - 0.5) * 2 * shakeMag, (Math.random() - 0.5) * 2 * shakeMag);
+        }
+
+        // Draw placed stack from bottom to top
+        const minVisibleY = camY - height * 0.9 / Math.max(0.4, blockScale * camZoom);
+        for (const b of stack) {
+          if (b.y + BLOCK_H < minVisibleY) continue;
+          drawIsoBox(b.x, b.y, b.z, b.w, b.d, BLOCK_H, b.hue, 1);
+        }
+
+        // Draw perfect drop ripples on top face
+        for (const rp of ripples) {
+          drawRipple(rp);
+        }
+
+        // Draw moving active slab
+        if (active && state !== 'over') {
+          drawIsoBox(active.x, active.y, active.z, active.w, active.d, BLOCK_H, active.hue, 0.98);
+        }
+
+        // Draw falling debris
+        for (const d of debris) {
+          drawIsoBox(d.x, d.y, d.z, d.w, d.d, BLOCK_H, d.hue, d.alpha);
+        }
+
+        // Floating popups
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '800 16px "Inter", "PingFang SC", sans-serif';
+        for (const pop of popups) {
+          ctx.globalAlpha = Math.max(0, pop.life);
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.fillText(pop.text, pop.x, pop.y + 1.5);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      let rafId = null;
+      let lastTime = 0;
+
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+        lastTime = now;
+        update(dt);
+        draw();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // Event bindings
+      window.addEventListener('resize', () => {
+        resize();
+        draw();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          if (state === 'start' || state === 'over') startGame();
+          else if (state === 'playing') dropActiveSlab();
+        } else if (e.key === 'p' || e.key === 'P') {
+          togglePause();
+        } else if (e.key === 'm' || e.key === 'M') {
+          audio.toggle();
+          updateIcons();
+        }
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (state === 'playing') {
+          audio.ensure();
+          dropActiveSlab();
+        }
+      });
+
+      pauseBtn.addEventListener('click', togglePause);
+      soundBtn.addEventListener('click', () => {
+        audio.toggle();
+        updateIcons();
+      });
+      startBtn.addEventListener('click', startGame);
+      resumeBtn.addEventListener('click', togglePause);
+      restartFromPauseBtn.addEventListener('click', startGame);
+      retryBtn.addEventListener('click', startGame);
+
+      window.onload = () => {
+        resize();
+        resetGame();
+        updateIcons();
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
