@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#070b16">
+<meta name="description" content="霓虹跳跃 Neon Jump —— 原生 Canvas 编写的向上跳跃小游戏，零依赖，双击即玩。">
+<title>霓虹跳跃 · Neon Jump</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23070b16'/%3E%3Crect x='36' y='26' width='28' height='28' rx='8' fill='%232de2e6'/%3E%3Crect x='20' y='70' width='60' height='10' rx='5' fill='%23c084fc'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #070b16; --panel: rgba(14, 21, 42, 0.82); --line: rgba(120, 160, 255, 0.14);
+    --text: #eaf1ff; --muted: #8ea0c8; --cyan: #2de2e6; --pink: #ff5d8a; --gold: #ffd93d; --violet: #c084fc;
+    --font: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: var(--font); color: var(--text);
+    background:
+      radial-gradient(900px 620px at 10% -8%, rgba(45, 226, 230, 0.12), transparent 60%),
+      radial-gradient(820px 600px at 100% 2%, rgba(192, 132, 252, 0.14), transparent 58%),
+      radial-gradient(760px 640px at 50% 120%, rgba(255, 93, 138, 0.10), transparent 60%),
+      linear-gradient(180deg, #08101f, var(--bg));
+    min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: 12px; overflow-x: hidden; user-select: none; -webkit-user-select: none;
+  }
+  .game { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+  .hud { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .hud .metrics { display: flex; gap: 18px; align-items: center; }
+  .m .l { font-size: 10px; letter-spacing: .14em; color: var(--muted); }
+  .m b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #score { color: var(--cyan); }
+  #best { color: var(--gold); }
+  .actions { display: flex; gap: 8px; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 17px; cursor: pointer; transition: transform .15s ease, border-color .15s ease; }
+  .icon-btn:hover { border-color: rgba(45, 226, 230, .5); }
+  .icon-btn:active { transform: scale(.94); }
+
+  .stage { position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 16px; border: 1px solid rgba(120, 160, 255, 0.18); background: #05070f; overflow: hidden; isolation: isolate; box-shadow: 0 24px 70px rgba(0,0,0,.55), 0 0 60px rgba(45,226,230,.06); touch-action: none; }
+  #game { display: block; width: 100%; height: 100%; }
+
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: radial-gradient(ellipse at 50% 42%, rgba(8,14,30,.7), rgba(4,7,16,.92)); backdrop-filter: blur(5px);
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .28s ease, visibility .28s ease; text-align: center; }
+  .overlay.show { opacity: 1; visibility: visible; pointer-events: auto; }
+  .panel { width: 100%; max-width: 320px; transform: translateY(8px) scale(.98); transition: transform .3s ease; }
+  .overlay.show .panel { transform: none; }
+  .eyebrow { font-size: 10px; letter-spacing: .34em; color: rgba(45,226,230,.85); margin-bottom: 8px; }
+  .title { margin: 0 0 8px; font-size: clamp(24px, 7.5vw, 32px); font-weight: 900; letter-spacing: .05em;
+    background: linear-gradient(180deg, #fff, #a8f7ff 60%, #2de2e6); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 20px rgba(45,226,230,.3)); }
+  .sub { margin: 0 auto 16px; color: #b7c6e6; font-size: 12.5px; line-height: 1.7; max-width: 268px; }
+  .result { display: flex; justify-content: center; gap: 22px; margin: 4px 0 16px; }
+  .result div { font-size: 11px; color: var(--muted); }
+  .result b { display: block; font-size: 22px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .result .rs b { color: var(--cyan); }
+  .result .rb b { color: var(--gold); }
+  .btn { appearance: none; border: 0; cursor: pointer; min-height: 46px; padding: 0 28px; border-radius: 13px; font-family: inherit; font-size: 15px; font-weight: 800; letter-spacing: .06em; color: #04201d;
+    background: linear-gradient(180deg, #8dfffb, #2de2e6 55%, #17b8c4); box-shadow: 0 10px 26px -8px rgba(45,226,230,.7), inset 0 1px 0 rgba(255,255,255,.6); transition: transform .15s ease, filter .15s ease; }
+  .btn:hover { transform: translateY(-2px); filter: brightness(1.05); }
+  .btn:active { transform: scale(.98); }
+  .btn.ghost { background: rgba(22,34,64,.8); color: #dbe6ff; border: 1px solid rgba(140,175,255,.28); box-shadow: none; min-height: 42px; }
+  .badge-new { display: inline-block; margin-bottom: 10px; padding: 3px 10px; border-radius: 999px; background: linear-gradient(180deg, #ffe9a6, #ffc75c); color: #392405; font-size: 11px; font-weight: 800; }
+  .mini { margin: 12px 0 0; color: #7e90b6; font-size: 11px; line-height: 1.7; }
+  .hint { color: #7e90b6; font-size: 11.5px; text-align: center; margin: 0; }
+  .hint kbd { font-family: inherit; font-size: 11px; padding: 2px 6px; border-radius: 6px; border: 1px solid rgba(140,175,255,.26); border-bottom-width: 2px; background: rgba(16,26,52,.85); color: #cdd9f5; }
+  @media (prefers-reduced-motion: reduce) { .btn, .icon-btn, .overlay, .panel { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="game">
+  <header class="hud">
+    <div class="metrics">
+      <div class="m"><div class="l">高度</div><b id="score">0</b></div>
+      <div class="m"><div class="l">最高</div><b id="best">0</b></div>
+    </div>
+    <div class="actions">
+      <button class="icon-btn" id="soundBtn" title="声音 (M)" aria-label="声音">🔊</button>
+      <button class="icon-btn" id="pauseBtn" title="暂停 (P)" aria-label="暂停">⏸</button>
+    </div>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="game" aria-label="霓虹跳跃游戏画面">你的浏览器不支持 Canvas，请使用现代浏览器。</canvas>
+    <div class="overlay" id="overlay"><div class="panel" id="panel"></div></div>
+  </div>
+
+  <p class="hint">← → / A D 左右移动（手机左右拖动或按住屏幕两侧）· 自动弹跳 · <kbd>空格</kbd>/<kbd>R</kbd> 重开 · <kbd>P</kbd> 暂停</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'neon-jump::best';
+  var GRAV = 1600;
+  var JUMP = 620;
+  var SPRING_JUMP = 980;
+  var MOVE = 340;
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var stage = document.getElementById('stage');
+  var overlay = document.getElementById('overlay');
+  var panel = document.getElementById('panel');
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var soundBtn = document.getElementById('soundBtn');
+  var pauseBtn = document.getElementById('pauseBtn');
+
+  var W = 360, H = 480, dpr = 1;
+  var stars = [];
+  var player = null;
+  var platforms = [];
+  var particles = [];
+  var camY = 0, tAcc = 0;
+  var score = 0, best = loadBest();
+  var playing = false, paused = false, over = false;
+  var lastT = 0;
+  var keys = { left: false, right: false };
+  var pointer = { active: false, x: 0 };
+
+  // ---------- persistence ----------
+  function loadBest() { try { var v = parseInt(localStorage.getItem(STORAGE_KEY), 10); return isFinite(v) ? v : 0; } catch (e) { return 0; } }
+  function saveBest() { try { localStorage.setItem(STORAGE_KEY, String(best)); } catch (e) {} }
+
+  // ---------- audio ----------
+  var audioCtx = null, soundOn = true;
+  function ensureAudio() {
+    if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; } }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function beep(freq, dur, type, gain) {
+    if (!soundOn || !audioCtx) return;
+    type = type || 'sine'; gain = gain || 0.07; dur = dur || 0.08;
+    var t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + dur);
+  }
+  function sJump() { beep(520, 0.06, 'triangle', 0.06); }
+  function sSpring() { beep(300, 0.05, 'square', 0.08); setTimeout(function () { beep(760, 0.14, 'sine', 0.1); }, 60); }
+  function sOver() { [440, 330, 220, 150].forEach(function (f, i) { setTimeout(function () { beep(f, 0.18, 'sawtooth', 0.13); }, i * 110); }); }
+
+  // ---------- layout ----------
+  function resize() {
+    var rect = stage.getBoundingClientRect();
+    W = Math.max(160, rect.width);
+    H = Math.max(200, rect.height);
+    dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    seedStars();
+    render();
+  }
+  function seedStars() {
+    stars = [];
+    for (var i = 0; i < 80; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + 0.3, layer: 0.25 + Math.random() * 0.55 });
+  }
+
+  // ---------- platforms ----------
+  function topY() { var m = Infinity; for (var i = 0; i < platforms.length; i++) if (platforms[i].y < m) m = platforms[i].y; return m; }
+  function addPlatformAbove(baseY) {
+    var gap = 56 + Math.random() * 34;      // 56-90，<= 跳跃高度，保证可达
+    var w = 62 + Math.random() * 22;
+    var x = 8 + Math.random() * Math.max(1, W - w - 16);
+    var climb = -camY;
+    var type = 'static';
+    if (climb > 1100 && Math.random() < 0.24) type = 'moving';
+    else if (climb > 600 && Math.random() < 0.18) type = 'fragile';
+    var spring = (type === 'static' && Math.random() < 0.08);
+    platforms.push({
+      x: x, y: baseY - gap, w: w, h: 14, type: type,
+      baseX: x, phase: Math.random() * Math.PI * 2,
+      range: type === 'moving' ? (28 + Math.random() * 46) : 0,
+      speed: 0.8 + Math.random() * 1.0,
+      spring: spring
+    });
+  }
+  function ensurePlatforms() {
+    var guard = 0;
+    while (topY() > camY - H && guard++ < 60) addPlatformAbove(topY());
+  }
+
+  // ---------- reset ----------
+  function reset() {
+    platforms = [];
+    var gw = 120, gx = W / 2 - gw / 2, gy = H - 70;
+    platforms.push({ x: gx, y: gy, w: gw, h: 14, type: 'static', baseX: gx, phase: 0, range: 0, speed: 1, spring: false });
+    player = { x: W / 2 - 12, y: gy - 24, w: 24, h: 24, vx: 0, vy: 0 };
+    particles = [];
+    camY = 0; tAcc = 0; score = 0; over = false; paused = false; playing = true;
+    lastT = performance.now();
+    ensurePlatforms();
+    updateHud(); pauseBtn.textContent = '⏸';
+  }
+
+  // ---------- particles ----------
+  function burst(x, y, color, n) {
+    n = n || 10;
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, sp = Math.random() * 140;
+      particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 320 + Math.random() * 260, max: 580, color: color, r: 1.4 + Math.random() * 2 });
+    }
+  }
+
+  // ---------- update ----------
+  function update(dt) {
+    tAcc += dt;
+
+    // 水平输入
+    var vx = 0;
+    if (pointer.active) {
+      var center = player.x + player.w / 2;
+      var diff = pointer.x - center;
+      vx = Math.max(-MOVE, Math.min(MOVE, diff * 7));
+    } else {
+      if (keys.left) vx -= MOVE;
+      if (keys.right) vx += MOVE;
+    }
+    player.vx = vx;
+    player.x += player.vx * dt;
+    if (player.x + player.w < 0) player.x = W;      // 左右穿屏
+    if (player.x > W) player.x = -player.w;
+
+    // 移动平台更新
+    for (var i = 0; i < platforms.length; i++) {
+      var p = platforms[i];
+      if (p.type === 'moving') {
+        p.x = p.baseX + Math.sin(tAcc * p.speed + p.phase) * p.range;
+        p.x = Math.max(4, Math.min(W - p.w - 4, p.x));
+      }
+    }
+
+    // 重力 & 落地判定
+    var prevBottom = player.y + player.h;
+    player.vy += GRAV * dt;
+    player.y += player.vy * dt;
+    var newBottom = player.y + player.h;
+
+    if (player.vy > 0) {
+      for (var j = 0; j < platforms.length; j++) {
+        var pl = platforms[j];
+        var top = pl.y;
+        if (prevBottom <= top + 2 && newBottom >= top &&
+            player.x + player.w > pl.x && player.x < pl.x + pl.w &&
+            player.y < top) {
+          player.y = top - player.h;
+          var jv = JUMP;
+          if (pl.spring) { jv = SPRING_JUMP; sSpring(); burst(player.x + player.w / 2, top, '#ffd93d', 14); }
+          else { sJump(); burst(player.x + player.w / 2, top, '#2de2e6', 7); }
+          player.vy = -jv;
+          if (pl.type === 'fragile') { platforms.splice(j, 1); }
+          break;
+        }
+      }
+    }
+
+    // 相机跟随（只向上）
+    var target = player.y - H * 0.35;
+    if (target < camY) camY = target;
+
+    // 分数（爬升高度）
+    var climb = -camY;
+    var s = Math.max(0, Math.floor(climb / 8));
+    if (s !== score) { score = s; updateHud(); }
+
+    // 平台供给与回收
+    ensurePlatforms();
+    if (platforms.length > 60) platforms = platforms.slice(platforms.length - 60);
+    for (var k = platforms.length - 1; k >= 0; k--) { if (platforms[k].y > camY + H + 160) platforms.splice(k, 1); }
+
+    // 掉落出屏幕 → 结束
+    if (player.y - camY > H + 10) { gameOver(); }
+
+    // 粒子
+    for (var m = particles.length - 1; m >= 0; m--) {
+      var pt = particles[m];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 400 * dt; pt.vx *= 0.96;
+      pt.life -= dt * 1000;
+      if (pt.life <= 0) particles.splice(m, 1);
+    }
+  }
+
+  // ---------- state ----------
+  function gameOver() {
+    if (over) return;
+    over = true; playing = false;
+    if (score > best) { best = score; saveBest(); }
+    updateHud(); sOver();
+    burst(player.x + player.w / 2, player.y + player.h / 2, '#ff5d8a', 20);
+    setTimeout(function () { showOver(); }, 240);
+  }
+  function start() { ensureAudio(); reset(); hideOverlay(); }
+  function togglePause() {
+    if (!playing || over) return;
+    paused = !paused;
+    if (paused) { showPause(); pauseBtn.textContent = '▶'; }
+    else { hideOverlay(); pauseBtn.textContent = '⏸'; lastT = performance.now(); }
+  }
+
+  // ---------- draw ----------
+  function rr(c2, x, y, w, h, r) {
+    if (w < 2 * r) r = w / 2; if (h < 2 * r) r = h / 2;
+    c2.beginPath();
+    c2.moveTo(x + r, y);
+    c2.arcTo(x + w, y, x + w, y + h, r);
+    c2.arcTo(x + w, y + h, x, y + h, r);
+    c2.arcTo(x, y + h, x, y, r);
+    c2.arcTo(x, y, x + w, y, r);
+    c2.closePath();
+  }
+  function platformColor(p) {
+    if (p.type === 'moving') return '#c084fc';
+    if (p.type === 'fragile') return '#ff9f43';
+    return '#2de2e6';
+  }
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0a1024'); bg.addColorStop(1, '#04060f');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    // 星空（视差）
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var sy = ((s.y - camY * s.layer) % H + H) % H;
+      ctx.globalAlpha = 0.25 + s.r * 0.3;
+      ctx.fillStyle = '#b9d2ff';
+      ctx.beginPath(); ctx.arc(s.x, sy, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 平台
+    for (var j = 0; j < platforms.length; j++) {
+      var p = platforms[j];
+      var syp = p.y - camY;
+      if (syp < -30 || syp > H + 30) continue;
+      var col = platformColor(p);
+      ctx.save();
+      ctx.shadowColor = col; ctx.shadowBlur = 14;
+      ctx.fillStyle = col;
+      rr(ctx, p.x, syp, p.w, p.h, 7); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      rr(ctx, p.x + 4, syp + 3, p.w - 8, 3.5, 2); ctx.fill();
+      if (p.type === 'fragile') {
+        ctx.strokeStyle = 'rgba(20,10,4,0.5)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(p.x + p.w * 0.4, syp); ctx.lineTo(p.x + p.w * 0.5, syp + p.h); ctx.stroke();
+      }
+      if (p.spring) {
+        ctx.strokeStyle = '#ffd93d'; ctx.lineWidth = 3;
+        var cxs = p.x + p.w / 2;
+        ctx.beginPath();
+        for (var q = 0; q < 3; q++) { ctx.moveTo(cxs - 6, syp - 2 - q * 4); ctx.lineTo(cxs + 6, syp - 4 - q * 4); }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 玩家
+    if (player) {
+      var px = player.x, py = player.y - camY;
+      ctx.save();
+      ctx.shadowColor = '#2de2e6'; ctx.shadowBlur = 16;
+      var g = ctx.createLinearGradient(px, py, px, py + player.h);
+      g.addColorStop(0, '#d6fbff'); g.addColorStop(1, '#2de2e6');
+      ctx.fillStyle = g;
+      rr(ctx, px, py, player.w, player.h, 8); ctx.fill();
+      ctx.shadowBlur = 0;
+      // 眼睛（朝移动方向）
+      ctx.fillStyle = '#062a2e';
+      var ex = player.vx > 30 ? 3 : player.vx < -30 ? -3 : 0;
+      ctx.beginPath(); ctx.arc(px + player.w * 0.34 + ex, py + player.h * 0.42, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px + player.w * 0.66 + ex, py + player.h * 0.42, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // 粒子
+    for (var k = 0; k < particles.length; k++) {
+      var pt = particles[k], a = Math.max(0, Math.min(1, pt.life / pt.max));
+      ctx.globalAlpha = a; ctx.fillStyle = pt.color;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y - camY, pt.r * a + 0.3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- loop ----------
+  function frame(ts) {
+    try {
+      if (!lastT) lastT = ts;
+      var dt = (ts - lastT) / 1000; lastT = ts;
+      if (dt > 0.05) dt = 0.05;
+      if (playing && !paused && !over) update(dt);
+      render();
+    } catch (err) {
+      if (!frame._e) { frame._e = true; console.error('Jump error:', err); }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- hud ----------
+  function updateHud() { scoreEl.textContent = String(score); bestEl.textContent = String(best); }
+
+  // ---------- overlay ----------
+  function showOverlay(html) { panel.innerHTML = html; overlay.classList.add('show'); }
+  function hideOverlay() { overlay.classList.remove('show'); }
+  function showStart() {
+    playing = false; over = false; paused = false; pauseBtn.textContent = '⏸';
+    showOverlay(
+      '<div class="eyebrow">NEON JUMP</div>' +
+      '<h1 class="title">霓虹跳跃</h1>' +
+      '<p class="sub">自动向上弹跳，左右移动不断往上爬。踩到弹簧跳得更高，别掉下去！</p>' +
+      '<button class="btn" id="btnStart">开始游戏</button>' +
+      '<p class="mini">← → / A D 移动 · 空格重开 · 手机左右拖动或按住两侧</p>'
+    );
+    document.getElementById('btnStart').onclick = start;
+  }
+  function showPause() {
+    showOverlay('<div class="eyebrow">PAUSED</div><h1 class="title" style="font-size:clamp(22px,6.5vw,28px)">暂停中</h1><button class="btn ghost" id="btnResume" style="margin-top:6px">继续</button>');
+    document.getElementById('btnResume').onclick = togglePause;
+  }
+  function showOver() {
+    showOverlay(
+      '<div class="eyebrow">GAME OVER</div>' +
+      '<h1 class="title" style="font-size:clamp(24px,7vw,30px)">掉下去了</h1>' +
+      (score >= best && score > 0 ? '<div class="badge-new">新纪录！</div>' : '') +
+      '<div class="result"><div class="rs">高度<b>' + score + '</b></div><div class="rb">最高<b>' + best + '</b></div></div>' +
+      '<button class="btn" id="btnAgain">再来一次</button>'
+    );
+    document.getElementById('btnAgain').onclick = start;
+  }
+
+  // ---------- input ----------
+  function handleKey(e, down) {
+    var k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { keys.left = down; if (down) e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { keys.right = down; if (down) e.preventDefault(); }
+    else if (!down) return;
+    else if (k === ' ' || k === 'Spacebar') { start(); e.preventDefault(); }
+    else if (k === 'p' || k === 'P') { togglePause(); }
+    else if (k === 'r' || k === 'R') { start(); }
+    else if (k === 'm' || k === 'M') { soundOn = !soundOn; soundBtn.textContent = soundOn ? '🔊' : '🔇'; }
+  }
+  function bindPointer() {
+    function setX(e) { var r = stage.getBoundingClientRect(); pointer.x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left; }
+    stage.addEventListener('pointerdown', function (e) { if (!playing || paused || over) return; pointer.active = true; setX(e); });
+    stage.addEventListener('pointermove', function (e) { if (pointer.active) setX(e); });
+    stage.addEventListener('pointerup', function () { pointer.active = false; });
+    stage.addEventListener('pointercancel', function () { pointer.active = false; });
+    stage.addEventListener('pointerleave', function () { pointer.active = false; });
+    stage.addEventListener('touchstart', function (e) { if (playing && !paused && !over) { pointer.active = true; setX(e); e.preventDefault(); } }, { passive: false });
+    stage.addEventListener('touchmove', function (e) { if (pointer.active) { setX(e); e.preventDefault(); } }, { passive: false });
+    stage.addEventListener('touchend', function () { pointer.active = false; });
+  }
+
+  function init() {
+    try {
+      resize();
+      reset();
+      showStart();
+    } catch (err) { console.error('Jump init error:', err); }
+    requestAnimationFrame(frame);
+
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', function () { setTimeout(resize, 250); });
+    window.addEventListener('keydown', function (e) { handleKey(e, true); }, { passive: false });
+    window.addEventListener('keyup', function (e) { handleKey(e, false); });
+    soundBtn.addEventListener('click', function () { ensureAudio(); soundOn = !soundOn; soundBtn.textContent = soundOn ? '🔊' : '🔇'; });
+    pauseBtn.addEventListener('click', function () { ensureAudio(); togglePause(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && playing && !paused && !over) togglePause(); });
+    bindPointer();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
