@@ -5,3 +5,5 @@
 - 霓虹泡泡龙（neon-bubble.html）
 
 - 霓虹2048（neon-2048.html）
+
+- 霓虹五子棋（neon-gomoku.html）
