@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1424">
+<title>镜域 · MIRROR LINK</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1424;--card:#101d2e;--surface:#152438;--ink:#e9ecf2;--muted:#a5b7ca;--dim:#8093aa;--line:#2b3c50;--green:#7fe4c3;--gold:#ffc981;--pulse:#d6e8ec;--radius:20px;font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html{min-height:100%;scroll-behavior:smooth}body{margin:0;min-height:100vh;min-width:320px;background:radial-gradient(ellipse at 0 0,#163b4170 0,transparent 46%),radial-gradient(ellipse at 100% 35%,#4c352b40 0,transparent 48%),var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
+body::before{content:"";position:fixed;z-index:-1;inset:0;pointer-events:none;background-image:linear-gradient(#8ba4c807 1px,transparent 1px),linear-gradient(90deg,#8ba4c807 1px,transparent 1px);background-size:32px 32px;mask-image:radial-gradient(ellipse at 55% 22%,black,transparent 87%)}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
+button:focus-visible{outline:3px solid var(--green);outline-offset:3px}button:disabled{cursor:default;opacity:.46}button:not(:disabled):active{transform:scale(.97)}
+.shell{width:min(1138px,calc(100% - 56px));margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:24px 0 22px;gap:20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:13px}.brand-mark{width:42px;height:42px;display:grid;grid-template-columns:1fr 1fr;gap:2px;align-items:center;flex:none;transform:rotate(45deg);padding:6px}
+.brand-mark span{width:15px;height:27px;border:1.5px solid var(--green);border-radius:4px 0 0 4px;background:#7fe4c318}.brand-mark span+span{border-color:var(--gold);background:#ffc98118;border-radius:0 4px 4px 0}.brand-text b{font-size:19px;letter-spacing:.17em;line-height:1.3;display:block}.brand-text small{font-size:9px;letter-spacing:.21em;color:var(--muted);display:block;margin-top:2px}
+.tag{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;white-space:nowrap}.tag::before{content:"";height:7px;width:7px;background:var(--green);border-radius:50%;box-shadow:0 0 14px #7fe4c380}
+.intro{display:flex;align-items:end;justify-content:space-between;gap:20px;padding:32px 0 23px}.eyebrow{font-size:11px;font-weight:700;color:var(--green);letter-spacing:.21em;text-transform:uppercase;margin:0 0 8px}.intro h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.045em;line-height:1.13;margin:0 0 8px;font-weight:700}.intro h1 em{font-style:normal;color:var(--gold)}.intro p:last-child{margin:0;color:var(--muted);font-size:14px}.edition{color:var(--dim);font-size:11px;letter-spacing:.15em;white-space:nowrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:18px;align-items:start}.panel{border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(150deg,#132135dd,#101c2de8);box-shadow:0 24px 64px #0002}
+.main-panel{padding:22px}.stage-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:0 0 19px}.stage-kicker{font-size:10px;letter-spacing:.18em;font-weight:700;color:var(--dim);margin:0}.stage-head h2{font-size:24px;letter-spacing:-.04em;margin:2px 0 0}.stage-title-label{display:inline-block;font-weight:500;color:var(--muted);margin-left:8px;font-size:15px;letter-spacing:0}.stats{display:flex;gap:12px}.stat{min-width:65px;text-align:center;padding:8px 9px;border:1px solid var(--line);border-radius:12px;background:#0a1523aa}.stat span{display:block;color:var(--muted);font-size:10px;letter-spacing:.1em}.stat strong{display:block;font-variant-numeric:tabular-nums;font-size:22px;font-weight:550;color:var(--ink);line-height:1.15}
+.parallel{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:13px;align-items:center}.world{--accent:var(--green);--glow:#79e3c347;--tile:#1b3840;--wall:#31535a;min-width:0}.world.right{--accent:var(--gold);--glow:#ffc98146;--tile:#3b302b;--wall:#58483b}.world-label{display:flex;align-items:center;justify-content:space-between;gap:7px;color:var(--accent);margin:0 0 8px;letter-spacing:.1em;font-size:10px;font-weight:700}.world-label .world-title{display:flex;align-items:center;gap:7px;white-space:nowrap}.world-label .world-title::before{content:"";width:7px;height:7px;background:var(--accent);border-radius:50%;box-shadow:0 0 10px var(--glow)}.world-label .coord{color:var(--dim);font-weight:600;font-size:9px;letter-spacing:.04em;white-space:nowrap}
+.board{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:repeat(var(--n),minmax(0,1fr));gap:3px;aspect-ratio:1;padding:8px;background:#0a1523;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:14px;overflow:hidden;isolation:isolate}
+.cell{position:relative;display:grid;place-items:center;min-width:0;min-height:0;background:var(--tile);border:1px solid #f0f7ff0b;border-radius:4px}.wall{background:repeating-linear-gradient(135deg,#ffffff24 0,#ffffff24 1px,transparent 1px,transparent 5px),var(--wall);border:1px solid #ffffff30;box-shadow:inset 0 1px 1px #0005}.wall::after{content:"";width:38%;height:2px;background:#d0dae186;box-shadow:0 3px 0 #07111e90;border-radius:2px;transform:rotate(-45deg)}.goal::before{content:"";width:51%;height:51%;border:1.7px dashed var(--accent);border-radius:27%;transform:rotate(45deg);opacity:.9;box-shadow:0 0 20px var(--glow)}.goal.reached::before{border-style:solid;background:color-mix(in srgb,var(--accent) 22%,transparent);box-shadow:0 0 24px var(--glow)}.pawn{position:absolute;width:50%;height:50%;border:1px solid #ffffffb0;background:var(--accent);border-radius:50%;box-shadow:0 0 8px var(--accent),0 0 16px var(--glow);z-index:2;animation:arrive .17s ease-out}.pawn::after{content:"";position:absolute;inset:25%;border-radius:50%;background:#ffffff70}.goal .pawn{width:39%;height:39%;box-shadow:0 0 13px var(--accent)}.flash{animation:blocked .2s ease-out}@keyframes arrive{from{transform:scale(.72);opacity:.7}to{transform:scale(1);opacity:1}}@keyframes blocked{40%{background:#6b4141}100%{background:var(--tile)}}
+.axis{height:100%;display:flex;justify-content:center;align-items:center;position:relative;padding-top:19px}.axis::before{content:"";position:absolute;top:25px;bottom:8px;border-left:1px dashed #8da2ba55;left:50%}.axis-symbol{position:relative;display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--line);border-radius:50%;z-index:1;background:var(--card);font-size:12px;color:var(--muted);font-weight:700}
+.notice{margin:16px 0 14px;border:1px solid var(--line);background:#0a15238a;min-height:58px;padding:11px 13px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}.notice-copy{flex:1;min-width:0}.notice-title{display:block;font-weight:600;color:var(--ink);font-size:13px}.notice-desc{display:block;color:var(--muted);font-size:11px;margin-top:2px}.notice.win{border-color:#7fe4c361;background:#153633aa}.notice.win .notice-title{color:var(--green)}.notice.hinted{border-color:#ffc98161}.notice.hinted .notice-title{color:var(--gold)}.next{flex:none;min-height:40px;padding:7px 14px;border:0;border-radius:9px;color:#102a25;background:var(--green);font-size:13px;font-weight:700}.next[hidden]{display:none}
+.actions{display:flex;justify-content:center;gap:8px}.act{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:13px}.act span{font-size:16px;color:var(--muted)}.act:not(:disabled):hover{border-color:#6a879d;background:#1a2a40}.act.hint{color:var(--gold)}
+.controller{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px}.controls-info{font-size:11px;color:var(--muted);text-align:right;max-width:140px}.controls-info strong{display:block;color:var(--ink);font-size:12px;margin-bottom:3px}.dpad{display:grid;grid-template-columns:repeat(3,45px);grid-template-rows:repeat(2,43px);gap:5px}.dir{border:1px solid #507086;background:#1b3044;border-radius:10px;font-size:22px;font-weight:600;line-height:1;display:grid;place-items:center;padding:0}.dir:hover{background:#29435b}.dir[data-dir=U]{grid-column:2}.dir[data-dir=L]{grid-column:1;grid-row:2}.dir[data-dir=D]{grid-column:2;grid-row:2}.dir[data-dir=R]{grid-column:3;grid-row:2}.dir.active{background:#305b66;border-color:var(--green)}
+.side{display:grid;gap:14px}.side-panel{padding:18px}.side-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.side-head h3{margin:0;font-size:15px;letter-spacing:.01em}.side-head span{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.1em}.progress-track{height:3px;background:#203244;border-radius:5px;margin:0 0 15px;overflow:hidden}.progress-track i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--gold));transition:width .3s ease}
+.levels{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.level{aspect-ratio:1.1;border:1px solid var(--line);border-radius:8px;background:#0d1929;font-size:15px;position:relative;font-variant-numeric:tabular-nums}.level.completed{color:var(--green)}.level.completed::after{position:absolute;content:"·";top:-3px;right:4px;font-size:20px;color:var(--green)}.level.active{background:#203f42;border-color:var(--green);color:var(--green);font-weight:700}.level:disabled{opacity:.36}.level:not(:disabled):hover{border-color:var(--green)}.level-lock{font-size:10px;color:var(--muted);margin:11px 0 0}
+.rules{display:flex;flex-direction:column;gap:12px}.rule{display:grid;grid-template-columns:33px 1fr;gap:10px;align-items:start}.rule-icon{height:33px;width:33px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;color:var(--green);background:#0e1c29;font-size:17px;font-weight:600}.rule:nth-child(2) .rule-icon{color:var(--gold)}.rule b{font-weight:600;font-size:12px;display:block;margin-bottom:2px}.rule p{font-size:11px;line-height:1.6;margin:0;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}.legend span{display:flex;gap:5px;align-items:center;color:var(--muted);font-size:10px}.legend i{width:12px;height:12px;display:inline-block;margin-right:2px}.legend .dot{border-radius:50%;background:var(--green);box-shadow:0 0 8px #7fe4c360}.legend .diamond{width:10px;height:10px;transform:rotate(45deg);border:1px dashed var(--gold);border-radius:2px}.legend .block{background:#46616c;border-radius:2px}
+footer{padding:20px 0 24px;display:flex;justify-content:space-between;gap:12px;color:var(--dim);font-size:10px;letter-spacing:.08em}.footer-mark{color:var(--muted);letter-spacing:.17em}
+@media(max-width:920px){.shell{width:min(740px,calc(100% - 36px))}.layout{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:1fr 1fr}.main-panel{padding:20px}.intro{padding:24px 0 18px}.levels{grid-template-columns:repeat(6,1fr)}}
+@media(max-width:560px){.shell{width:calc(100% - 22px)}header{padding:15px 3px 14px}.tag{font-size:9px;letter-spacing:.02em}.brand-text b{font-size:17px}.brand-mark{width:36px;height:36px;padding:2px}.intro{padding:17px 3px 14px;gap:6px;display:block}.intro h1{font-size:27px}.intro p:last-child{font-size:12px}.intro .eyebrow{font-size:9px;margin-bottom:5px}.edition{display:none}.panel{border-radius:15px}.main-panel{padding:12px}.stage-head{margin-bottom:12px}.stage-head h2{font-size:20px}.stage-title-label{font-size:11px;margin-left:5px}.stage-kicker{font-size:9px}.stats{gap:5px}.stat{min-width:45px;padding:5px 4px;border-radius:8px}.stat strong{font-size:16px}.stat span{font-size:9px}.parallel{gap:5px;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr)}.world-label{font-size:9px;letter-spacing:.015em;gap:3px}.world-label .world-title{gap:4px}.world-label .world-title::before{width:5px;height:5px}.world-label .coord{display:none}.board{padding:4px;gap:2px;border-radius:8px}.cell{border-radius:2px}.goal::before{border-width:1px}.axis-symbol{font-size:9px;width:16px;height:20px}.axis{padding-top:15px}.notice{margin:11px 0 12px;padding:9px 10px;min-height:52px}.notice-title{font-size:12px}.notice-desc{font-size:10px}.next{min-height:39px;font-size:11px;padding:7px 9px}.actions{gap:6px}.act{min-height:44px;padding:7px 11px;font-size:12px}.controller{margin-top:12px;gap:13px}.dpad{grid-template-columns:repeat(3,53px);grid-template-rows:repeat(2,49px);gap:5px}.controls-info{font-size:10px;text-align:right;max-width:97px}.controls-info strong{font-size:11px}.side{grid-template-columns:1fr;gap:12px}.side-panel{padding:14px}.levels{grid-template-columns:repeat(6,1fr)}.level{aspect-ratio:1.4;min-height:44px}.layout{gap:12px}footer{font-size:9px;padding:15px 3px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@supports not (background:color-mix(in srgb,#fff,#000)){.board{border-color:#476273}.goal.reached::before{background:#dae9c742}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+<div class="brand" aria-label="镜域 MIRROR LINK"><div class="brand-mark" aria-hidden="true"><span></span><span></span></div><div class="brand-text"><b>镜域</b><small>MIRROR LINK</small></div></div>
+<div class="tag">本地单人游戏</div>
+</header>
+<section class="intro" aria-labelledby="headline">
+<div><p class="eyebrow">01 / A SYMMETRY PUZZLE</p><h1 id="headline">同步前进，<em>反向思考。</em></h1><p>两个世界，一套指令。借助墙壁，让两个光点同时回到各自的终点。</p></div>
+<div class="edition">12 STAGES / 01 PLAYER</div>
+</section>
+<main class="layout">
+<section class="panel main-panel" aria-label="游戏棋盘">
+<div class="stage-head">
+<div><p class="stage-kicker" id="stage-kicker">STAGE 01 / 12</p><h2><span id="stage-number">01</span><span class="stage-title-label" id="stage-name">初次映射</span></h2></div>
+<div class="stats"><div class="stat"><span>当前步数</span><strong id="moves">0</strong></div><div class="stat"><span>最少步数</span><strong id="par">4</strong></div><div class="stat"><span>个人最佳</span><strong id="best">—</strong></div></div>
+</div>
+<div class="parallel">
+<div class="world left"><div class="world-label"><span class="world-title">A / 正域</span><span class="coord">← ↑ ↓ →</span></div><div class="board" id="board-left" role="img" aria-label="左棋盘"></div></div>
+<div class="axis" aria-hidden="true"><span class="axis-symbol">⇄</span></div>
+<div class="world right"><div class="world-label"><span class="world-title">B / 镜域</span><span class="coord">→ ↑ ↓ ←</span></div><div class="board" id="board-right" role="img" aria-label="右棋盘"></div></div>
+</div>
+<div id="notice" class="notice">
+<div class="notice-copy" role="status" aria-live="polite" aria-atomic="true"><span id="status-title" class="notice-title">让两枚光点同时归位</span><span id="status-desc" class="notice-desc">上下同向，左右相反。墙壁可以成为你的帮手。</span></div>
+<button class="next" id="next" hidden>下一关 →</button>
+</div>
+<div class="actions" aria-label="游戏操作">
+<button id="undo" class="act" title="撤销上一步 (Z)" disabled><span aria-hidden="true">↶</span>撤销</button>
+<button id="reset" class="act" title="重置本关 (R)"><span aria-hidden="true">⟳</span>重置</button>
+<button id="hint" class="act hint" title="计算当前状态提示 (H)"><span aria-hidden="true">✧</span>提示</button>
+</div>
+<div class="controller">
+<div class="controls-info"><strong>移动指令</strong>键盘方向键 / WASD<br>或点击方向按钮</div>
+<div class="dpad" aria-label="方向控制"><button class="dir" data-dir="U" aria-label="上">↑</button><button class="dir" data-dir="L" aria-label="左">←</button><button class="dir" data-dir="D" aria-label="下">↓</button><button class="dir" data-dir="R" aria-label="右">→</button></div>
+</div>
+</section>
+<aside class="side">
+<section class="panel side-panel">
+<div class="side-head"><h3>探索进度</h3><span id="progress-label">00 / 12</span></div>
+<div class="progress-track" aria-hidden="true"><i id="progress-bar" style="width:0%"></i></div>
+<div class="levels" id="stage-select" aria-label="关卡选择"></div>
+<p class="level-lock">完成本关后解锁下一关。可自由重玩已解锁关卡。</p>
+</section>
+<section class="panel side-panel">
+<div class="side-head"><h3>玩法规则</h3><span>HOW TO PLAY</span></div>
+<div class="rules">
+<div class="rule"><div class="rule-icon" aria-hidden="true">⇄</div><div><b>镜像移动</b><p>发出一条指令：上下同步，左右在 B 世界反转。</p></div></div>
+<div class="rule"><div class="rule-icon" aria-hidden="true">▧</div><div><b>墙壁控制</b><p>某个光点遇墙或边界时留在原地，另一个仍可前进。</p></div></div>
+<div class="rule"><div class="rule-icon" aria-hidden="true">◇</div><div><b>同时到达</b><p>一个光点先归位不代表完成，必须同时抵达两个终点。</p></div></div>
+</div>
+<div class="legend" aria-label="图例"><span><i class="dot"></i>光点</span><span><i class="diamond"></i>终点</span><span><i class="block"></i>墙壁</span></div>
+</section>
+</aside>
+</main>
+<footer><span class="footer-mark">MIRROR LINK · 2026</span><span>无广告 · 无联网 · 进度仅存本机浏览器</span></footer>
+</div>
+<script type="application/json" id="levels">
+[{"n":5,"left":[".....",".S...",".....","...G.","....."],"right":[".....","...S.",".....",".G...","....."],"par":4,"solution":"RRDD"},{"n":5,"left":["...#.",".#...",".....",".G#..","..S.."],"right":[".....","..#..","#..S.","..#..","...G."],"par":8,"solution":"RUULDLDR"},{"n":5,"left":[".S.#.","##...","...G.",".....",".#..."],"right":[".....","##...","G....","#...S","..#.."],"par":8,"solution":"URRRRDRD"},{"n":5,"left":["..G..","..##.",".....","#.#.#","...S."],"right":["....#","...#.",".G..S","...#.","#.#.."],"par":11,"solution":"DLLURUURURD"},{"n":6,"left":["#.....","...#..",".G.#..","....#.","#..#.S","......"],"right":["..S...",".....#","....G#",".#...#",".##...","......"],"par":11,"solution":"UUUURLLLDDL"},{"n":6,"left":["...#..","......","...#..","#S.##G","..#...","....#."],"right":[".#...#","......","...S..","#..#.#","......","#...#G"],"par":15,"solution":"UURRRDDDDLLLDRD"},{"n":6,"left":["..#...","S.....",".#....",".#....","..#..#","#..#G#"],"right":["......","#.....","G..#.#","......","..###.","..S.##"],"par":17,"solution":"LRRUUUUURRRDDLDDR"},{"n":7,"left":["#.....#","#G.....","......S","...##..","#......","#....#.","...#.##"],"right":[".#..#.#","G...#..",".#..#..","#..#...","#...#..","...#S..","......."],"par":17,"solution":"DRRUUUUURRDLLLLLU"},{"n":7,"left":[".......",".......","..#S.#.","#.##..#",".#..#.#","......G","#..#..."],"right":["....#..","..#..#G","...#...",".###...","..#.#.#","....#..",".S....."],"par":20,"solution":"RDRDLLLLDLUUUUDLUURR"},{"n":7,"left":["...#..#","...G...","...#.#.","#...##.","..#.#..",".#.....","#.S..#."],"right":["......S","....###",".###..G",".#....#",".#.#...",".......","#....#."],"par":24,"solution":"URRRRRRDDDDDLLUUUULLULLL"},{"n":8,"left":["...#..#.","..#.#...","#.......","G.S.#...",".##..##.","..##.#.#","....#...",".#......"],"right":["..#G.##.","#..#....",".#.#...#","....##..","#.......","..#.....",".#.#....","..S##..."],"par":24,"solution":"RDRUULULLLLLUUUDRRDDUURU"},{"n":8,"left":["...#S##.",".#.#....","G.#.#...",".....#..","#....#..",".#.##..#","...#....","#....#.."],"right":["..#....#","G.......","#.#....#","#.##....","#...###.",".#....##",".....S..",".#....#."],"par":28,"solution":"DRRDDDDDLLDLLUURRRURULLULURD"}]
+</script>
+<script>
+(function(){
+'use strict';
+const raw=JSON.parse(document.getElementById('levels').textContent);
+const names=['初次映射','错位通道','边界试探','交错之墙','中轴回廊','分岔回路','迟来的光','迷宫结构','平行旅程','双域深处','破碎的镜','终极共振'];
+const DIRS=['U','R','D','L'], DELTA={U:[0,-1],R:[1,0],D:[0,1],L:[-1,0]}, ARROWS={U:'↑',R:'→',D:'↓',L:'←'};
+function parseWorld(grid){const tiles=grid.join('');return{tiles,start:tiles.indexOf('S'),goal:tiles.indexOf('G')}}
+const stages=raw.map((r,i)=>({n:r.n,par:r.par,name:names[i],left:parseWorld(r.left),right:parseWorld(r.right)}));
+const $=id=>document.getElementById(id);
+const storeKey='dot.mirror-link.v1';
+let records=Object.create(null);
+try{const v=JSON.parse(localStorage.getItem(storeKey)||'{}');for(let i=0;i<stages.length;i++)if(Number.isInteger(v[i])&&v[i]>=stages[i].par&&v[i]<=1000000)records[i]=v[i]}catch(_){}
+let level=0,pos=[],history=[],done=false,visualHint=null;
+let cells=[[],[]];
+const cfg=()=>stages[level];
+const bestValue=()=>records[level]||null;
+function unlocked(){let idx=0;while(idx<stages.length-1&&records[idx])idx++;return idx}
+function saveRecords(){try{localStorage.setItem(storeKey,JSON.stringify(records))}catch(_){}}
+function stepSingle(p,w,n,d,flip){const [dx,dy]=DELTA[d];const x=p%n+(flip?-dx:dx),y=Math.floor(p/n)+dy,q=y*n+x;return x<0||x>=n||y<0||y>=n||w.tiles[q]==='#'?p:q}
+function nextPos(s,p,d){return[stepSingle(p[0],s.left,s.n,d,false),stepSingle(p[1],s.right,s.n,d,true)]}
+function isWin(s,p){return p[0]===s.left.goal&&p[1]===s.right.goal}
+function createBoards(){
+const s=cfg();
+['board-left','board-right'].forEach((id,side)=>{
+const b=$(id),w=side?s.right:s.left;b.replaceChildren();b.style.setProperty('--n',s.n);cells[side]=[];
+for(let i=0;i<w.tiles.length;i++){
+  const c=document.createElement('div');c.className='cell'+(w.tiles[i]==='#'?' wall':'')+(i===w.goal?' goal':'');c.dataset.index=i;c.setAttribute('aria-hidden','true');b.appendChild(c);cells[side].push(c);
+}
+})
+}
+function renderBoard(prev=null){
+const s=cfg();
+['board-left','board-right'].forEach((id,side)=>{
+const w=side?s.right:s.left,b=$(id);
+for(const c of cells[side]){const pawn=c.querySelector('.pawn');if(pawn)pawn.remove();c.classList.remove('reached','flash')}
+const c=cells[side][pos[side]],pawn=document.createElement('span');pawn.className='pawn';pawn.setAttribute('aria-hidden','true');c.appendChild(pawn);
+if(pos[side]===w.goal)c.classList.add('reached');
+if(prev&&prev[side]===pos[side]){c.classList.add('flash');pawn.style.animation='none'}
+const x=pos[side]%s.n+1,y=Math.floor(pos[side]/s.n)+1,gx=w.goal%s.n+1,gy=Math.floor(w.goal/s.n)+1;
+b.setAttribute('aria-label',(side?'右':'左')+'棋盘，'+s.n+'乘'+s.n+'格。光点第'+y+'行第'+x+'列，终点第'+gy+'行第'+gx+'列'+(pos[side]===w.goal?'，已归位':''));
+})
+}
+function setStatus(title,desc,variant=''){
+$('notice').className='notice'+(variant?' '+variant:'');$('status-title').textContent=title;$('status-desc').textContent=desc;
+}
+function renderLevels(){
+const parent=$('stage-select');parent.replaceChildren();
+stages.forEach((s,i)=>{const b=document.createElement('button');b.className='level'+(i===level?' active':'')+(records[i]?' completed':'');b.textContent=String(i+1).padStart(2,'0');b.dataset.level=String(i);b.disabled=i>unlocked();b.setAttribute('aria-label','第'+(i+1)+'关 '+s.name+(records[i]?' 已完成':b.disabled?' 未解锁':''));if(i===level)b.setAttribute('aria-current','true');b.addEventListener('click',()=>{if(i<=unlocked()&&i!==level){load(i);if(window.matchMedia('(max-width:920px)').matches){document.querySelector('.stage-head').scrollIntoView({block:'start',behavior:'auto'});document.querySelector('.dir[data-dir=U]').focus({preventScroll:true})}else $('stage-select').querySelector('[data-level="'+i+'"]').focus()}});parent.appendChild(b)});
+const completed=stages.filter((_,i)=>records[i]).length;$('progress-label').textContent=String(completed).padStart(2,'0')+' / '+stages.length;$('progress-bar').style.width=completed/stages.length*100+'%';
+}
+function renderStats(){
+$('stage-kicker').textContent='STAGE '+String(level+1).padStart(2,'0')+' / '+stages.length;$('stage-number').textContent=String(level+1).padStart(2,'0');$('stage-name').textContent=cfg().name;$('moves').textContent=history.length;$('par').textContent=cfg().par;$('best').textContent=bestValue()||'—';
+$('undo').disabled=!history.length||done;$('hint').disabled=done;$('next').hidden=!done;$('next').textContent=level===stages.length-1?'返回第一关 ↺':'下一关 →';document.querySelectorAll('.dir').forEach(b=>{b.disabled=done;b.classList.toggle('active',b.dataset.dir===visualHint)});
+}
+function idleStatus(){
+const s=cfg(),left=pos[0]===s.left.goal,right=pos[1]===s.right.goal;
+if(left||right)setStatus((left?'A 正域':'B 镜域')+'已归位','还差一个光点！先归位的光点仍会响应指令。');
+else setStatus('等待同步','上下同向，左右相反。墙壁可以成为你的帮手。')
+}
+function load(i){
+level=i;const s=cfg();pos=[s.left.start,s.right.start];history=[];done=false;visualHint=null;createBoards();renderBoard();renderLevels();renderStats();idleStatus();
+}
+function move(d){
+if(done||!DIRS.includes(d))return;visualHint=null;
+const s=cfg(),prev=pos.slice(),p=nextPos(s,pos,d);
+if(p[0]===pos[0]&&p[1]===pos[1]){renderBoard(prev);renderStats();setStatus('两侧都被挡住了','两个光点都遇到边界或墙壁，这次不计步。');return}
+history.push(prev);pos=p;renderBoard(prev);
+if(isWin(s,pos)){
+done=true;const steps=history.length,old=bestValue(),improved=!old||steps<old;if(improved){records[level]=steps;saveRecords()}
+renderLevels();renderStats();setStatus(level===stages.length-1?'十二个世界 · 全部连通':'同步完成！',steps+' 步 · '+(steps===s.par?'达到理论最优':improved?'个人最佳已记录':'本关已通关')+(level===stages.length-1?' · 你已完成全部挑战。':' · 下一关已解锁。'),'win');
+}else{renderStats();idleStatus()}
+}
+function undo(){if(!history.length||done)return;pos=history.pop();visualHint=null;renderBoard();renderStats();idleStatus()}
+function suggest(){
+if(done)return;
+const s=cfg(),N=s.n*s.n,encode=p=>p[0]*N+p[1],target=encode([s.left.goal,s.right.goal]),start=encode(pos);
+const queue=[start],dist=new Int16Array(N*N).fill(-1),first=new Int8Array(N*N).fill(-1);dist[start]=0;
+let idx=0;
+while(idx<queue.length){
+const k=queue[idx++];if(k===target)break;
+const p=[Math.floor(k/N),k%N];DIRS.forEach((d,di)=>{
+const nk=encode(nextPos(s,p,d));if(dist[nk]!==-1)return;
+dist[nk]=dist[k]+1;first[nk]=k===start?di:first[k];queue.push(nk)
+})
+}
+if(dist[target]<0){visualHint=null;renderStats();setStatus('暂时无法到达终点','可以撤销几步或重置本关，再试一种走法。','hinted');return}
+visualHint=DIRS[first[target]]||null;renderStats();setStatus('下一步：'+(ARROWS[visualHint]||'归位'), '距离同步完成还需至少 '+dist[target]+' 步。提示不自动移动。','hinted');
+}
+$('undo').addEventListener('click',undo);
+$('reset').addEventListener('click',()=>load(level));
+$('hint').addEventListener('click',suggest);
+$('next').addEventListener('click',()=>{if(done){load(level===stages.length-1?0:level+1);document.querySelector('.dir[data-dir=U]').focus()}});
+document.querySelectorAll('.dir').forEach(b=>b.addEventListener('click',()=>move(b.dataset.dir)));
+const keymap={ArrowUp:'U',ArrowRight:'R',ArrowDown:'D',ArrowLeft:'L',w:'U',d:'R',s:'D',a:'L'};
+document.addEventListener('keydown',e=>{
+if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+const k=e.key.length===1?e.key.toLowerCase():e.key;
+if(keymap[k]){e.preventDefault();if(!e.repeat)move(keymap[k]);return}
+if(e.repeat)return;
+if(k==='z'){e.preventDefault();undo()}
+else if(k==='r'){e.preventDefault();load(level)}
+else if(k==='h'){e.preventDefault();suggest()}
+});
+load(unlocked());
+})();
+</script>
+</body>
+</html>
