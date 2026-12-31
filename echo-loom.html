@@ -1,0 +1,1159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>回声织机 · ECHO LOOM</title>
+<style>
+  /* 一个主色推导整套：暖金 hue 38 为主光，深暖底同色相压暗，
+     青瓷与朱砂为分裂互补的经线色，饱和度压住不糖果。 */
+  :root{
+    --bg:#16100a;
+    --bg-2:#1e150c;
+    --panel:#241a10;
+    --ink:#f3e7d3;
+    --muted:#b3a084;
+    --faint:#7d6c52;
+    --gold:#e8a33d;
+    --gold-bright:#ffc46b;
+    --gold-dim:rgba(232,163,61,.16);
+    --line:rgba(232,163,61,.18);
+    --teal:#4fae9b;
+    --verm:#d95f43;
+    --danger:#e5484d;
+    --ease-out:cubic-bezier(.23,1,.32,1);
+    --ease-in-out:cubic-bezier(.77,0,.175,1);
+    --serif:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 520px at 50% -8%,rgba(232,163,61,.13),rgba(232,163,61,.05) 42%,rgba(232,163,61,0) 72%),
+      linear-gradient(180deg,var(--bg-2),var(--bg) 340px);
+    color:var(--ink);
+    font-family:var(--sans);
+    min-height:100dvh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1160px;margin:0 auto;padding:20px 22px 26px}
+
+  /* ---------- 顶栏 ---------- */
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:13px;min-width:0}
+  .mark{flex:none;width:40px;height:40px;color:var(--gold)}
+  .brand h1{
+    margin:0;font-family:var(--serif);font-weight:700;
+    font-size:clamp(22px,3.4vw,30px);letter-spacing:-.02em;line-height:1.1;white-space:nowrap;
+  }
+  .brand .en{
+    display:block;margin-top:3px;font-family:var(--sans);font-size:10.5px;font-weight:600;
+    letter-spacing:.34em;color:var(--faint);
+  }
+  .tools{display:flex;gap:9px;flex:none}
+  .icon-btn{
+    width:42px;height:42px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(36,26,16,.72);color:var(--muted);cursor:pointer;
+    display:grid;place-items:center;padding:0;
+    transition:transform .16s var(--ease-out),color .16s var(--ease-out),border-color .16s var(--ease-out);
+  }
+  .icon-btn svg{width:19px;height:19px}
+  @media(hover:hover){.icon-btn:hover{color:var(--gold-bright);border-color:rgba(232,163,61,.45)}}
+  .icon-btn:active{transform:scale(.97)}
+  .icon-btn:focus-visible,.btn:focus-visible,.switch-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+  /* ---------- HUD ---------- */
+  .hud{
+    display:flex;align-items:flex-end;gap:clamp(18px,4.5vw,52px);
+    margin:20px 2px 14px;flex-wrap:wrap;
+  }
+  .stat .label{font-size:11px;letter-spacing:.22em;color:var(--faint);font-weight:600}
+  .stat .value{
+    font-size:clamp(26px,4vw,38px);font-weight:700;line-height:1.08;letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;
+  }
+  .stat.small .value{font-size:clamp(19px,2.6vw,24px);color:var(--muted);font-weight:600}
+  #scoreVal{display:inline-block;transform-origin:left bottom}
+  #scoreVal.bump{animation:bump .34s var(--ease-out)}
+  #scoreVal.gold{color:var(--gold-bright)}
+  @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.14)}100%{transform:scale(1)}}
+  #comboVal{color:var(--gold)}
+  #comboVal .mult{font-size:.58em;color:var(--gold-bright);margin-left:5px;letter-spacing:0}
+  .lives{display:flex;gap:7px;padding-bottom:7px}
+  .spool{width:17px;height:24px;color:var(--gold);transition:opacity .25s var(--ease-out),transform .25s var(--ease-out)}
+  .spool.lost{opacity:.18;transform:scale(.88) rotate(-14deg)}
+  .hud .spacer{flex:1}
+  .phase{font-size:12.5px;color:var(--muted);padding-bottom:9px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .phase b{color:var(--gold-bright);font-weight:650}
+
+  /* ---------- 舞台 ---------- */
+  .stage{
+    position:relative;border-radius:20px;overflow:hidden;
+    border:1px solid var(--line);
+    background:#1a120a;
+    box-shadow:0 30px 70px -30px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,196,107,.08);
+    height:min(58dvh,560px);min-height:340px;
+  }
+  canvas{display:block;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
+  .overlay{
+    position:absolute;inset:0;display:grid;place-items:center;padding:22px;
+    background:radial-gradient(760px 460px at 50% 44%,rgba(22,16,10,.68),rgba(22,16,10,.9) 80%);
+    opacity:1;transition:opacity .28s var(--ease-out);
+  }
+  .overlay[hidden]{display:none}
+  .overlay .card{
+    text-align:center;max-width:540px;padding:30px 34px 26px;border-radius:20px;
+    background:rgba(24,17,10,.78);border:1px solid var(--line);
+    box-shadow:0 26px 60px -24px rgba(0,0,0,.8);
+    backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+  }
+  .overlay h2{
+    margin:0 0 10px;font-family:var(--serif);font-weight:700;letter-spacing:-.02em;
+    font-size:clamp(30px,5.4vw,46px);line-height:1.12;
+  }
+  .overlay h2 .accent{color:var(--gold-bright)}
+  .overlay p{margin:0 auto 8px;color:var(--muted);font-size:15px;line-height:1.75;max-width:44ch}
+  .overlay .final-score{
+    font-size:clamp(44px,8vw,66px);font-weight:750;letter-spacing:-.02em;line-height:1.05;
+    font-variant-numeric:tabular-nums;color:var(--gold-bright);margin:4px 0 2px;
+  }
+  .overlay .record{color:var(--gold);font-size:13.5px;font-weight:650;letter-spacing:.06em;min-height:20px}
+  .overlay .summary{
+    display:flex;justify-content:center;gap:clamp(16px,4vw,38px);margin:16px 0 4px;flex-wrap:wrap;
+  }
+  .overlay .summary div{text-align:center}
+  .overlay .summary .n{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+  .overlay .summary .t{font-size:11px;letter-spacing:.18em;color:var(--faint);margin-top:2px}
+  .btn{
+    margin-top:20px;border:0;cursor:pointer;border-radius:14px;
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    color:#2a1a05;font-family:var(--sans);font-size:16.5px;font-weight:750;letter-spacing:.04em;
+    padding:15px 42px;min-height:52px;
+    box-shadow:0 14px 32px -12px rgba(232,163,61,.55),inset 0 1px 0 rgba(255,255,255,.45);
+    transition:transform .16s var(--ease-out),box-shadow .16s var(--ease-out);
+  }
+  @media(hover:hover){.btn:hover{transform:translateY(-1px)}}
+  .btn:active{transform:scale(.97)}
+  .keys{margin-top:16px;font-size:12.5px;color:var(--faint);line-height:1.9}
+  kbd{
+    font-family:var(--sans);font-size:11.5px;color:var(--muted);
+    border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;margin:0 2px;
+    background:rgba(36,26,16,.8);
+  }
+  .legend-row{display:flex;justify-content:center;gap:10px;margin:16px 0 2px;flex-wrap:wrap}
+  .chip{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;
+    border:1px solid var(--line);background:rgba(36,26,16,.66);font-size:13.5px;color:var(--ink);
+  }
+  .chip .dot{width:13px;height:13px;border-radius:50%;flex:none}
+  .chip .arrow{color:var(--faint)}
+
+  /* ---------- 底栏 ---------- */
+  .bottom{
+    display:flex;align-items:center;gap:18px;margin-top:16px;flex-wrap:wrap;
+  }
+  .cycle{display:flex;align-items:center;gap:9px}
+  .cycle .cap{font-size:11px;letter-spacing:.2em;color:var(--faint);font-weight:600;margin-right:2px}
+  .pip{
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;
+    border:1.5px solid transparent;color:#1c1206;
+    transition:transform .2s var(--ease-out),opacity .2s var(--ease-out),border-color .2s var(--ease-out);
+    opacity:.42;
+  }
+  .pip svg{width:15px;height:15px}
+  .pip.on{opacity:1;transform:scale(1.14);border-color:rgba(255,231,196,.85)}
+  .cycle .arr{color:var(--faint);font-size:13px}
+  .hint{color:var(--muted);font-size:13.5px;line-height:1.6}
+  .hint b{color:var(--ink);font-weight:650}
+  .bottom .spacer{flex:1}
+  .switch-btn{
+    border:1px solid rgba(232,163,61,.5);cursor:pointer;border-radius:16px;
+    background:linear-gradient(180deg,rgba(232,163,61,.2),rgba(232,163,61,.1));
+    color:var(--gold-bright);font-family:var(--sans);font-size:16px;font-weight:750;letter-spacing:.1em;
+    padding:0 34px;min-height:56px;min-width:150px;
+    transition:transform .14s var(--ease-out),background .14s var(--ease-out);
+    touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  }
+  .switch-btn:active{transform:scale(.97);background:rgba(232,163,61,.3)}
+
+  /* 错峰入场：只动 transform/opacity，强 ease-out */
+  .rise{animation:rise .7s var(--ease-out) both}
+  .rise.d1{animation-delay:.06s}.rise.d2{animation-delay:.13s}.rise.d3{animation-delay:.2s}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+  @media (max-width:640px){
+    .wrap{padding:14px 14px 20px}
+    .stage{height:52dvh;min-height:330px;border-radius:16px}
+    .hud{gap:18px;margin:14px 2px 10px}
+    .phase{display:none}
+    .hint{display:none}
+    .switch-btn{flex:1;min-height:62px;font-size:17px}
+    .brand .en{letter-spacing:.26em}
+    .overlay{padding:12px}
+    .overlay .card{padding:18px 18px 16px;width:100%}
+    .overlay h2{font-size:25px;white-space:nowrap;margin-bottom:7px}
+    .overlay p{font-size:13.5px;line-height:1.62}
+    .overlay .keys{display:none}
+    .legend-row{gap:7px;margin-top:11px}
+    .chip{padding:5px 11px;font-size:12.5px}
+    .btn{margin-top:14px;padding:12px 38px;min-height:48px;font-size:15.5px}
+    .overlay .summary{gap:18px;margin-top:11px}
+    .overlay .final-score{font-size:44px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .rise{animation:none}
+    #scoreVal.bump{animation:none}
+    .overlay,.icon-btn,.btn,.switch-btn,.pip,.spool{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top rise">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <rect x="5" y="7" width="38" height="4.5" rx="2.2" fill="currentColor" opacity=".9"/>
+        <rect x="5" y="36.5" width="38" height="4.5" rx="2.2" fill="currentColor" opacity=".9"/>
+        <path d="M11 11.5v25M18 11.5v25M25 11.5v25M32 11.5v25M39 11.5v25" stroke="currentColor" stroke-width="1.6" opacity=".45"/>
+        <path d="M8 24h26" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M34 19.5 42 24l-8 4.5z" fill="currentColor"/>
+      </svg>
+      <h1>回声织机<span class="en">ECHO LOOM</span></h1>
+    </div>
+    <div class="tools">
+      <button class="icon-btn" id="pauseBtn" type="button" aria-label="暂停或继续">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>
+      </button>
+      <button class="icon-btn" id="muteBtn" type="button" aria-label="静音或取消静音">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path class="wave" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.8a7.4 7.4 0 0 1 0 10.4"/></svg>
+      </button>
+      <button class="icon-btn" id="restartBtn" type="button" aria-label="重新开始">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3.5V8h-4.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="hud rise d1" aria-label="战况">
+    <div class="stat">
+      <div class="label">得分</div>
+      <div class="value"><span id="scoreVal">0</span></div>
+    </div>
+    <div class="stat">
+      <div class="label">连织</div>
+      <div class="value" id="comboVal">0<span class="mult" id="multVal"></span></div>
+    </div>
+    <div class="stat">
+      <div class="label">丝线</div>
+      <div class="lives" id="lives" aria-label="剩余丝线"></div>
+    </div>
+    <div class="stat small">
+      <div class="label">最佳</div>
+      <div class="value" id="bestVal">0</div>
+    </div>
+    <div class="stat small">
+      <div class="label">用时</div>
+      <div class="value" id="timeVal">0:00</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="phase" id="phaseVal">梭速 <b>Lv.1</b> · 经线会越来越密</div>
+  </section>
+
+  <main class="stage rise d2" id="stage">
+    <canvas id="game" aria-label="回声织机游戏画面：点击或按空格切换梭子颜色，与迎面而来的经线同色即可织过去"></canvas>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>梭子不停，<span class="accent">只换颜色</span></h2>
+        <p>经线从右向左涌来。梭子撞上经线的那一刻，颜色对上就织过去，错色就断一根丝。断满三根，这一匹布就织完了。</p>
+        <div class="legend-row" aria-hidden="true">
+          <span class="chip"><span class="dot" style="background:#e8a33d"></span>赭金</span>
+          <span class="chip"><span class="arrow">→</span><span class="dot" style="background:#4fae9b"></span>青瓷</span>
+          <span class="chip"><span class="arrow">→</span><span class="dot" style="background:#d95f43"></span>朱砂</span>
+          <span class="chip"><span class="arrow">→</span>回到赭金</span>
+        </div>
+        <button class="btn" id="startBtn" type="button">开织</button>
+        <div class="keys"><kbd>空格</kbd> / 点击画面 换色 · <kbd>P</kbd> 暂停 · <kbd>R</kbd> 重开 · <kbd>M</kbd> 静音</div>
+      </div>
+    </div>
+
+    <div class="overlay" id="pauseOverlay" hidden>
+      <div class="card">
+        <h2>停梭</h2>
+        <p>布还挂在织机上，随时接着织。</p>
+        <button class="btn" id="resumeBtn" type="button">继续织</button>
+        <div class="keys"><kbd>P</kbd> 或 <kbd>Esc</kbd> 继续</div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overOverlay" hidden>
+      <div class="card">
+        <h2>这一匹，织完了</h2>
+        <div class="final-score" id="finalScore">0</div>
+        <div class="record" id="recordLine"></div>
+        <div class="summary">
+          <div><div class="n" id="sumWoven">0</div><div class="t">织过经线</div></div>
+          <div><div class="n" id="sumCombo">0</div><div class="t">最高连织</div></div>
+          <div><div class="n" id="sumTime">0:00</div><div class="t">用时</div></div>
+          <div><div class="n" id="sumAcc">—</div><div class="t">对色率</div></div>
+        </div>
+        <button class="btn" id="againBtn" type="button">再织一匹</button>
+        <div class="keys"><kbd>空格</kbd> 或 <kbd>R</kbd> 立刻重开</div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="bottom rise d3">
+    <div class="cycle" aria-label="换色顺序">
+      <span class="cap">换色</span>
+      <span class="pip on" data-pip="0" style="background:#e8a33d">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/></svg>
+      </span><span class="arr">→</span>
+      <span class="pip" data-pip="1" style="background:#4fae9b">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5 19 18.5H5z"/></svg>
+      </span><span class="arr">→</span>
+      <span class="pip" data-pip="2" style="background:#d95f43">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 19.5 12 12 19.5 4.5 12z"/></svg>
+      </span>
+    </div>
+    <p class="hint">看准下一段经线的颜色，<b>提前换好</b>。连织 8 / 16 / 24 段，得分倍率升到 ×2 / ×3 / ×4。</p>
+    <div class="spacer"></div>
+    <button class="switch-btn" id="switchBtn" type="button">换 色</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= 常量与配色 ================= */
+  var COLORS = [
+    { name:"赭金", main:"#e8a33d", bright:"#ffc46b", deep:"#9c6516", glyph:"circle" },
+    { name:"青瓷", main:"#4fae9b", bright:"#7fd3bf", deep:"#2c6e5f", glyph:"triangle" },
+    { name:"朱砂", main:"#d95f43", bright:"#ff8a68", deep:"#93331d", glyph:"diamond" }
+  ];
+  var FONT = '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* 难度曲线：指数趋近，3–5 分钟一局。
+     t=0:  速度250 段宽170 间隔152 → 判定间隔≈1.29s
+     t=60: 速度345 段宽136 间隔122 → ≈0.75s
+     t=120:速度402 段宽117 间隔104 → ≈0.55s
+     t=180:速度435 段宽106 间隔 94 → ≈0.46s
+     t=300:速度465 段宽 96 间隔 86 → ≈0.39s（渐近上限，不再无界加速） */
+  var GEO = 1; // 窄屏等比缩放：速度/段宽/间隔同乘，判定间隔不变、预览段数一致
+  function difficulty(t){
+    var k = 1 - Math.exp(-t / 110);
+    return {
+      speed: (250 + 230 * k) * GEO,
+      segW:  (170 - 78 * k) * GEO,
+      gap:   (152 - 68 * k) * GEO,
+      level: 1 + Math.floor(t / 30)
+    };
+  }
+  function multiplier(combo){
+    if (combo >= 24) return 4;
+    if (combo >= 16) return 3;
+    if (combo >= 8)  return 2;
+    return 1;
+  }
+
+  /* ================= DOM ================= */
+  var stage = document.getElementById("stage");
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var scoreVal = document.getElementById("scoreVal");
+  var comboVal = document.getElementById("comboVal");
+  var multVal = document.getElementById("multVal");
+  var bestVal = document.getElementById("bestVal");
+  var timeVal = document.getElementById("timeVal");
+  var phaseVal = document.getElementById("phaseVal");
+  var livesEl = document.getElementById("lives");
+  var pips = Array.prototype.slice.call(document.querySelectorAll("[data-pip]"));
+  var overlays = {
+    start: document.getElementById("startOverlay"),
+    pause: document.getElementById("pauseOverlay"),
+    over:  document.getElementById("overOverlay")
+  };
+
+  var spoolSVG = '<svg class="spool" viewBox="0 0 17 24" fill="none" aria-hidden="true">' +
+    '<rect x="2" y="1.5" width="13" height="3" rx="1.4" fill="currentColor"/>' +
+    '<rect x="2" y="19.5" width="13" height="3" rx="1.4" fill="currentColor"/>' +
+    '<path d="M4.5 6.5h8M4.5 10h8M4.5 13.5h8M4.5 17h8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+  livesEl.innerHTML = spoolSVG + spoolSVG + spoolSVG;
+  var spools = Array.prototype.slice.call(livesEl.querySelectorAll(".spool"));
+
+  /* ================= 状态 ================= */
+  var W = 900, H = 480, DPR = 1;
+  var mode = "ready";           // ready | playing | paused | over
+  var score = 0, best = 0;
+  try { best = Math.max(0, parseInt(localStorage.getItem("echo-loom-best") || "0", 10) || 0); } catch (e) {}
+  var combo = 0, maxCombo = 0, lives = 3;
+  var woven = 0, judged = 0, elapsed = 0;
+  var shuttleColor = 0;
+  var segments = [];            // {x,w,color,judged,result,flash}
+  var particles = [], popups = [], trail = [], cloth = [];
+  var spawnX = 0, lastSpawnColor = -1, sameStreak = 0;
+  var hitstop = 0, slowmo = 0, shake = 0, redFlash = 0, goldFlash = 0;
+  var springY = 0, springV = 0, pulse = 0;   // 梭子弹簧
+  var inputQueue = [], lastSwitchAt = -1;    // 输入缓冲
+  var levelShown = 1, banner = null;         // {text,t}
+  var rafId = null, lastTs = 0, runId = 0;
+
+  function shuttleX(){ return Math.max(104, W * 0.30); }
+  function laneTop(){ return H * 0.20; }
+  function laneBottom(){ return H * 0.74; }
+  function laneMid(){ return (laneTop() + laneBottom()) / 2; }
+
+  /* ================= 音频（WebAudio 合成，零依赖） ================= */
+  var audioCtx = null, muted = false;
+  function ensureAudio(){
+    if (!audioCtx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function tone(freq, dur, type, gain, slideTo){
+    if (!audioCtx || muted) return;
+    var t = audioCtx.currentTime;
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(gain || 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noiseBurst(dur, gain){
+    if (!audioCtx || muted) return;
+    var t = audioCtx.currentTime;
+    var len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+    var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = audioCtx.createBufferSource(); src.buffer = buf;
+    var f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2400; f.Q.value = 0.8;
+    var g = audioCtx.createGain(); g.gain.value = gain;
+    src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+    src.start(t);
+  }
+  var SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.7, 1318.5];
+  function sndSwitch(c){ tone([392, 494, 587][c], 0.09, "triangle", 0.07); }
+  function sndWeave(){
+    var step = SCALE[Math.min(combo, SCALE.length - 1)];
+    tone(step, 0.22, "sine", 0.11);
+    tone(step * 2, 0.12, "sine", 0.035);
+  }
+  function sndBreak(){
+    noiseBurst(0.16, 0.22);
+    tone(160, 0.32, "sawtooth", 0.09, 62);
+  }
+  function sndLevel(){ tone(659.25, 0.16, "triangle", 0.09); setTimeout(function(){ tone(880, 0.22, "triangle", 0.09); }, 90); }
+  function sndOver(){ [392, 329.63, 261.63].forEach(function(f, i){ setTimeout(function(){ tone(f, 0.4, "triangle", 0.1); }, i * 170); }); }
+
+  /* ================= 尺寸 ================= */
+  function resize(){
+    var r = stage.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(320, r.width); H = Math.max(300, r.height);
+    GEO = Math.max(0.6, Math.min(1, W / 980));
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (mode === "ready") draw(0);
+  }
+  window.addEventListener("resize", resize);
+
+  /* ================= 生成经线 ================= */
+  function pickColor(){
+    var c;
+    if (lastSpawnColor < 0){ c = Math.floor(Math.random() * 3); }
+    else if (sameStreak >= 2){
+      // 连着两段同色后必换色，避免无聊的长同色段
+      var others = [0, 1, 2].filter(function(x){ return x !== lastSpawnColor; });
+      c = others[Math.floor(Math.random() * 2)];
+    } else if (Math.random() < 0.34){
+      c = lastSpawnColor;
+    } else {
+      var rest = [0, 1, 2].filter(function(x){ return x !== lastSpawnColor; });
+      c = rest[Math.floor(Math.random() * 2)];
+    }
+    sameStreak = (c === lastSpawnColor) ? sameStreak + 1 : 0;
+    lastSpawnColor = c;
+    return c;
+  }
+  function spawnSegment(x){
+    var d = difficulty(elapsed);
+    var w = d.segW * (0.92 + Math.random() * 0.16);
+    segments.push({ x: x, w: w, color: pickColor(), judged: false, result: null, flash: 0 });
+    spawnX = x + w + d.gap * (0.92 + Math.random() * 0.16);
+  }
+  function fillSegments(){
+    var guard = 0;
+    while (spawnX < W + 260 && guard++ < 40) spawnSegment(spawnX);
+  }
+
+  /* ================= 流程 ================= */
+  function reset(){
+    score = 0; combo = 0; maxCombo = 0; lives = 3;
+    woven = 0; judged = 0; elapsed = 0;
+    shuttleColor = 0;
+    segments = []; particles = []; popups = []; trail = []; cloth = [];
+    hitstop = 0; slowmo = 0; shake = 0; redFlash = 0; goldFlash = 0;
+    springY = 0; springV = 0; pulse = 0;
+    inputQueue = []; lastSwitchAt = -1;
+    lastSpawnColor = -1; sameStreak = 0;
+    levelShown = 1; banner = null;
+    spawnX = shuttleX() + 330 * GEO;   // 开局留出看清第一段的时间
+    fillSegments();
+    syncHUD(true);
+  }
+  function showOverlay(name){
+    overlays.start.hidden = name !== "start";
+    overlays.pause.hidden = name !== "pause";
+    overlays.over.hidden = name !== "over";
+  }
+  function start(){
+    ensureAudio();
+    runId++;
+    reset();
+    mode = "playing";
+    showOverlay(null);
+    tone(523.25, 0.18, "triangle", 0.09);
+    setTimeout(function(){ tone(783.99, 0.24, "triangle", 0.09); }, 100);
+  }
+  function pause(){
+    if (mode !== "playing") return;
+    mode = "paused";
+    showOverlay("pause");
+  }
+  function resume(){
+    if (mode !== "paused") return;
+    ensureAudio();
+    mode = "playing";
+    showOverlay(null);
+  }
+  function gameOver(){
+    mode = "over";
+    var isRecord = score > best;
+    if (isRecord) {
+      best = score;
+      try { localStorage.setItem("echo-loom-best", String(best)); } catch (e) {}
+    }
+    document.getElementById("finalScore").textContent = score;
+    document.getElementById("recordLine").textContent =
+      isRecord && score > 0 ? "新纪录 · 这一匹织得最好" : (best > 0 ? "最佳 " + best : "");
+    document.getElementById("sumWoven").textContent = woven;
+    document.getElementById("sumCombo").textContent = maxCombo;
+    document.getElementById("sumTime").textContent = fmtTime(elapsed);
+    document.getElementById("sumAcc").textContent =
+      judged > 0 ? Math.round(woven / judged * 100) + "%" : "—";
+    bestVal.textContent = best;
+    showOverlay("over");
+    sndOver();
+  }
+  function fmtTime(s){
+    var m = Math.floor(s / 60), ss = Math.floor(s % 60);
+    return m + ":" + (ss < 10 ? "0" : "") + ss;
+  }
+
+  /* ================= HUD 同步 ================= */
+  function syncHUD(force){
+    scoreVal.textContent = score;
+    comboVal.childNodes[0].nodeValue = combo;
+    var m = multiplier(combo);
+    multVal.textContent = m > 1 ? "×" + m : "";
+    bestVal.textContent = Math.max(best, score);
+    timeVal.textContent = fmtTime(elapsed);
+    var lv = difficulty(elapsed).level;
+    phaseVal.innerHTML = "梭速 <b>Lv." + lv + "</b> · 经线会越来越密";
+    spools.forEach(function(s, i){ s.classList.toggle("lost", i >= lives); });
+    pips.forEach(function(p, i){ p.classList.toggle("on", i === shuttleColor); });
+    if (force) scoreVal.classList.remove("gold");
+  }
+  function bumpScore(gold){
+    scoreVal.classList.remove("bump");
+    void scoreVal.offsetWidth;
+    scoreVal.classList.add("bump");
+    scoreVal.classList.toggle("gold", !!gold);
+  }
+
+  /* ================= 输入：换色 + 缓冲 ================= */
+  function queueSwitch(){
+    if (mode !== "playing") return;
+    if (inputQueue.length < 3) inputQueue.push(performance.now());
+  }
+  function doSwitch(){
+    shuttleColor = (shuttleColor + 1) % 3;
+    springV -= 260;              // 梭子被轻轻挑起，弹簧回落
+    pulse = 1;
+    sndSwitch(shuttleColor);
+    pips.forEach(function(p, i){ p.classList.toggle("on", i === shuttleColor); });
+  }
+  function processInput(now){
+    // 输入缓冲：连按不会丢，间隔 80ms 依次生效，手感跟手又不乱序
+    if (!inputQueue.length) return;
+    if (now - lastSwitchAt < 80) return;
+    inputQueue.shift();
+    lastSwitchAt = now;
+    doSwitch();
+  }
+
+  /* ================= 判定 ================= */
+  function judge(seg){
+    seg.judged = true;
+    judged++;
+    var sx = shuttleX(), my = laneMid();
+    if (seg.color === shuttleColor){
+      seg.result = "ok"; seg.flash = 1;
+      combo++; woven++;
+      if (combo > maxCombo) maxCombo = combo;
+      var m = multiplier(combo);
+      var pts = 10 * m;
+      score += pts;
+      cloth.push({ color: seg.color, ok: true });
+      burst(sx, my, COLORS[seg.color].bright, 14 + m * 4, 190);
+      popups.push({ x: sx + 26, y: my - 44, text: "+" + pts, color: m > 1 ? "#ffc46b" : "#f3e7d3", t: 0, big: m > 1 });
+      if (combo === 8 || combo === 16 || combo === 24){
+        banner = { text: "连织 " + combo + " · 得分 ×" + m, t: 0 };
+        goldFlash = Math.max(goldFlash, 0.35);
+        hitstop = Math.max(hitstop, reduced ? 0 : 0.07);
+        sndLevel();
+      } else {
+        hitstop = Math.max(hitstop, reduced ? 0 : 0.028);  // 微顿帧，织过去的实感
+      }
+      sndWeave();
+      bumpScore(m > 1);
+    } else {
+      seg.result = "bad"; seg.flash = 1;
+      combo = 0; lives--;
+      cloth.push({ color: seg.color, ok: false });
+      burst(sx, my, "#e5484d", 26, 300);
+      burst(sx, my, COLORS[shuttleColor].main, 16, 230);
+      popups.push({ x: sx + 26, y: my - 44, text: "断线", color: "#ff7a6b", t: 0, big: true });
+      hitstop = reduced ? 0 : 0.15;
+      slowmo = 0.65;                       // 断线后短暂慢动作，给重新对色的机会，防连环死
+      shake = reduced ? 0 : 13;
+      redFlash = reduced ? 0.25 : 0.55;
+      springV += 340;
+      sndBreak();
+      if (navigator.vibrate) navigator.vibrate(60);
+    }
+    if (cloth.length > 90) cloth.splice(0, cloth.length - 90);
+    syncHUD();
+    if (lives <= 0){
+      // 让断线画面停一拍再结算
+      var rid = runId;
+      setTimeout(function(){ if (rid === runId && mode === "dying") gameOver(); }, 420);
+      mode = "dying";
+    }
+  }
+  function burst(x, y, color, n, speed){
+    for (var i = 0; i < n; i++){
+      var a = Math.random() * Math.PI * 2;
+      var v = speed * (0.35 + Math.random() * 0.85);
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(a) * v - 60, vy: Math.sin(a) * v,
+        life: 0, max: 0.45 + Math.random() * 0.5,
+        color: color, size: 1.6 + Math.random() * 2.6
+      });
+    }
+  }
+
+  /* ================= 更新 ================= */
+  function update(dt, now){
+    processInput(now);
+
+    if (hitstop > 0){ hitstop -= dt; dt = 0; }
+    var scale = slowmo > 0 ? 0.35 : 1;
+    if (slowmo > 0) slowmo -= dt;
+    var gdt = dt * scale;
+
+    if (mode === "playing" || mode === "dying"){
+      elapsed += gdt;
+      var d = difficulty(elapsed);
+      if (d.level > levelShown && mode === "playing"){
+        levelShown = d.level;
+        banner = { text: "梭速提升 · Lv." + d.level, t: 0 };
+        sndLevel();
+      }
+      var dx = d.speed * gdt;
+      spawnX -= dx;
+      for (var i = 0; i < segments.length; i++){
+        var seg = segments[i];
+        seg.x -= dx;
+        if (seg.flash > 0) seg.flash = Math.max(0, seg.flash - dt * 2.4);
+        if (!seg.judged && seg.x <= shuttleX() && mode === "playing") judge(seg);
+      }
+      segments = segments.filter(function(s){ return s.x + s.w > -70; });
+      fillSegments();
+      timeVal.textContent = fmtTime(elapsed);
+      if (Math.floor(elapsed * 2) !== Math.floor((elapsed - gdt) * 2)) syncHUD();
+    }
+
+    // 梭子弹簧（欠阻尼，有 overshoot + settle）
+    var stiff = 210, damp = 13;
+    springV += (-stiff * springY - damp * springV) * dt;
+    springY += springV * dt;
+    if (pulse > 0) pulse = Math.max(0, pulse - dt * 5);
+
+    // 丝线轨迹
+    if (mode === "playing" || mode === "dying"){
+      trail.push({ x: shuttleX(), y: laneMid() + springY * 0.35, color: shuttleColor, t: 0 });
+      if (trail.length > 46) trail.shift();
+    }
+    trail.forEach(function(p){ p.x -= difficulty(elapsed).speed * gdt * 0.92; p.t += dt; });
+    trail = trail.filter(function(p){ return p.x > -30 && p.t < 1.1; });
+
+    particles.forEach(function(p){
+      p.life += dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 520 * dt; p.vx *= (1 - 2.2 * dt);
+    });
+    particles = particles.filter(function(p){ return p.life < p.max; });
+
+    popups.forEach(function(p){ p.t += dt; p.y -= 46 * dt; });
+    popups = popups.filter(function(p){ return p.t < 0.85; });
+
+    if (banner){ banner.t += dt; if (banner.t > 1.5) banner = null; }
+    if (shake > 0) shake = Math.max(0, shake - dt * 46);
+    if (redFlash > 0) redFlash = Math.max(0, redFlash - dt * 1.7);
+    if (goldFlash > 0) goldFlash = Math.max(0, goldFlash - dt * 1.4);
+  }
+
+  /* ================= 绘制 ================= */
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function drawGlyph(kind, cx, cy, s, color, alpha){
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    if (kind === "circle") ctx.arc(cx, cy, s * 0.62, 0, Math.PI * 2);
+    else if (kind === "triangle"){
+      ctx.moveTo(cx, cy - s * 0.72); ctx.lineTo(cx + s * 0.78, cy + s * 0.6); ctx.lineTo(cx - s * 0.78, cy + s * 0.6); ctx.closePath();
+    } else {
+      ctx.moveTo(cx, cy - s * 0.82); ctx.lineTo(cx + s * 0.66, cy); ctx.lineTo(cx, cy + s * 0.82); ctx.lineTo(cx - s * 0.66, cy); ctx.closePath();
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(){
+    var top = laneTop(), bottom = laneBottom(), mid = laneMid(), sx = shuttleX();
+
+    // 底：深暖 + 主光晕
+    var bg = ctx.createRadialGradient(W * 0.42, H * 0.42, 60, W * 0.42, H * 0.42, Math.max(W, H) * 0.85);
+    bg.addColorStop(0, "#2a1d10");
+    bg.addColorStop(0.55, "#1e150c");
+    bg.addColorStop(1, "#150e07");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+    // 经线底纹：竖直细线（织机的经）
+    ctx.strokeStyle = "rgba(232,163,61,.07)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var gx = 14; gx < W; gx += 26){ ctx.moveTo(gx, top - 26); ctx.lineTo(gx, bottom + 26); }
+    ctx.stroke();
+    // 纬线底纹
+    ctx.strokeStyle = "rgba(243,231,211,.035)";
+    ctx.beginPath();
+    for (var gy = top - 14; gy < bottom + 20; gy += 15){ ctx.moveTo(0, gy); ctx.lineTo(W, gy); }
+    ctx.stroke();
+
+    // 判定线
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,196,107,.4)";
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([5, 7]);
+    ctx.beginPath(); ctx.moveTo(sx, top - 34); ctx.lineTo(sx, bottom + 34); ctx.stroke();
+    ctx.restore();
+
+    // 经线区段
+    var nextSeg = null;
+    for (var i = 0; i < segments.length; i++){
+      if (!segments[i].judged){ nextSeg = segments[i]; break; }
+    }
+    segments.forEach(function(seg){
+      var c = COLORS[seg.color];
+      var x = seg.x, w = seg.w;
+      var isNext = seg === nextSeg;
+      var grad = ctx.createLinearGradient(x, top, x + w, bottom);
+      if (seg.result === "bad"){
+        grad.addColorStop(0, "#3a2c22"); grad.addColorStop(1, "#2a1f18");
+      } else {
+        grad.addColorStop(0, c.deep);
+        grad.addColorStop(0.5, c.main);
+        grad.addColorStop(1, c.deep);
+      }
+      ctx.save();
+      ctx.globalAlpha = seg.judged && seg.result === "ok" ? 0.92 : 1;
+      ctx.fillStyle = grad;
+      roundRect(x, top, w, bottom - top, 10);
+      ctx.fill();
+      ctx.clip();
+      // 织纹横线
+      ctx.strokeStyle = "rgba(20,12,4,.20)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (var wy = top + 9; wy < bottom; wy += 13){ ctx.moveTo(x, wy); ctx.lineTo(x + w, wy); }
+      ctx.stroke();
+      // 成功闪光
+      if (seg.flash > 0 && seg.result === "ok"){
+        ctx.fillStyle = "rgba(255,240,210," + (seg.flash * 0.4) + ")";
+        ctx.fillRect(x, top, w, bottom - top);
+      }
+      ctx.restore();
+
+      // 描边：下一段高亮
+      ctx.save();
+      ctx.strokeStyle = isNext ? "rgba(255,231,196,.95)" : "rgba(255,231,196,.22)";
+      ctx.lineWidth = isNext ? 2.4 : 1.2;
+      roundRect(x, top, w, bottom - top, 10);
+      ctx.stroke();
+      ctx.restore();
+
+      // 形状记号（不只靠颜色区分）
+      var glyphAlpha = seg.result === "bad" ? 0.25 : 0.9;
+      drawGlyph(c.glyph, x + w / 2, mid - 34, 13, "rgba(24,15,5,.85)", glyphAlpha);
+      drawGlyph(c.glyph, x + w / 2, mid + 34, 13, "rgba(24,15,5,.85)", glyphAlpha);
+      drawGlyph(c.glyph, x + w / 2, mid, 16, "rgba(255,240,214,.95)", glyphAlpha);
+
+      if (seg.result === "bad"){
+        ctx.save();
+        ctx.strokeStyle = "rgba(229,72,77,.9)";
+        ctx.lineWidth = 3; ctx.lineCap = "round";
+        var cxm = x + w / 2;
+        ctx.beginPath();
+        ctx.moveTo(cxm - 13, mid - 13); ctx.lineTo(cxm + 13, mid + 13);
+        ctx.moveTo(cxm + 13, mid - 13); ctx.lineTo(cxm - 13, mid + 13);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+    });
+
+    // 丝线轨迹（梭子拖出的线）
+    for (var ti = 1; ti < trail.length; ti++){
+      var a = trail[ti - 1], b = trail[ti];
+      ctx.save();
+      ctx.strokeStyle = COLORS[b.color].main;
+      ctx.globalAlpha = Math.max(0, 0.75 * (1 - b.t / 1.1));
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 梭子
+    drawShuttle(sx, mid + springY * 0.35);
+
+    // 粒子
+    particles.forEach(function(p){
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p.life / p.max);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+
+    // 得分弹跳
+    popups.forEach(function(p){
+      var k = p.t / 0.85;
+      var scale = p.big ? 1 + 0.35 * Math.max(0, 1 - p.t * 6) : 1;
+      ctx.save();
+      ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      ctx.translate(p.x, p.y);
+      ctx.scale(scale, scale);
+      ctx.font = "750 " + (p.big ? 25 : 20) + "px " + FONT;
+      ctx.fillStyle = p.color;
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(p.text, 0, 0);
+      ctx.restore();
+    });
+
+    // 织机横梁（上下木梁压住经线）
+    drawBeam(top - 46);
+    drawBeam(bottom + 22);
+
+    // 下一段提示（压在横梁上）：还要按几次（圆点）/ 已对准（对勾）
+    if (nextSeg && mode === "playing"){
+      var steps = (nextSeg.color - shuttleColor + 3) % 3;
+      var px = nextSeg.x + nextSeg.w / 2, py = top - 34;
+      ctx.save();
+      if (steps === 0){
+        ctx.strokeStyle = "#ffc46b"; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(px - 9, py); ctx.lineTo(px - 2.5, py + 7); ctx.lineTo(px + 10, py - 8);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "rgba(255,196,107,.95)";
+        for (var s2 = 0; s2 < steps; s2++){
+          ctx.beginPath();
+          ctx.arc(px + (s2 - (steps - 1) / 2) * 16, py, 4.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 已织的布：底部色块条
+    drawCloth();
+
+    // 横幅
+    if (banner){
+      var bk = banner.t / 1.5;
+      var ba = bk < 0.18 ? bk / 0.18 : (bk > 0.72 ? 1 - (bk - 0.72) / 0.28 : 1);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ba);
+      ctx.font = "700 " + Math.min(30, W * 0.045) + "px " + FONT;
+      ctx.fillStyle = "#ffc46b";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      var lift = reduced ? 0 : (1 - Math.min(1, banner.t * 4)) * 10;
+      ctx.fillText(banner.text, W / 2, H * 0.115 + lift);
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // 全屏闪光（断线红闪 / 连织金闪）
+    if (redFlash > 0){
+      ctx.fillStyle = "rgba(229,72,77," + (redFlash * 0.34) + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (goldFlash > 0){
+      var gg = ctx.createRadialGradient(sx, mid, 40, sx, mid, Math.max(W, H) * 0.7);
+      gg.addColorStop(0, "rgba(255,196,107," + (goldFlash * 0.30) + ")");
+      gg.addColorStop(1, "rgba(255,196,107,0)");
+      ctx.fillStyle = gg;
+      ctx.fillRect(0, 0, W, H);
+    }
+    // 暗角
+    var vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.78);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,.42)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawBeam(y){
+    var grad = ctx.createLinearGradient(0, y, 0, y + 24);
+    grad.addColorStop(0, "#4a3419");
+    grad.addColorStop(0.45, "#6b4c22");
+    grad.addColorStop(1, "#3a2812");
+    ctx.fillStyle = grad;
+    roundRect(10, y, W - 20, 24, 8);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,196,107,.28)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // 梁上铆钉
+    ctx.fillStyle = "rgba(255,196,107,.5)";
+    for (var x = 42; x < W - 30; x += 92){
+      ctx.beginPath(); ctx.arc(x, y + 12, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function drawCloth(){
+    var y = H - 30, size = 15, gap = 4;
+    ctx.save();
+    ctx.font = "600 11px " + FONT;
+    ctx.fillStyle = "rgba(179,160,132,.85)";
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText("已 织", 16, y + size / 2);
+    var startX = 58;
+    var maxBlocks = Math.floor((W - startX - 16) / (size + gap));
+    var list = cloth.slice(-maxBlocks);
+    list.forEach(function(b, i){
+      var x = startX + i * (size + gap);
+      ctx.globalAlpha = b.ok ? 1 : 0.45;
+      ctx.fillStyle = b.ok ? COLORS[b.color].main : "#3a2c22";
+      roundRect(x, y, size, size, 3.5);
+      ctx.fill();
+      if (!b.ok){
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = "rgba(229,72,77,.85)";
+        ctx.lineWidth = 1.8; ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + size - 4, y + size - 4);
+        ctx.moveTo(x + size - 4, y + 4); ctx.lineTo(x + 4, y + size - 4);
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+
+  function drawShuttle(x, y){
+    var c = COLORS[shuttleColor];
+    var bob = mode === "ready" ? Math.sin(performance.now() / 620) * 5 : 0;
+    var sc = 1 + pulse * 0.13;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.scale(sc, 2 - sc > 0 ? 1 / Math.sqrt(sc) : 1);
+    ctx.rotate(Math.max(-0.16, Math.min(0.16, springV * 0.00045)));
+
+    // 光晕
+    var glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 74);
+    glow.addColorStop(0, c.main + "55");
+    glow.addColorStop(1, c.main + "00");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.fill();
+
+    // 梭身：两头尖的船形
+    var grad = ctx.createLinearGradient(-52, 0, 56, 0);
+    grad.addColorStop(0, c.deep);
+    grad.addColorStop(0.45, c.bright);
+    grad.addColorStop(1, c.main);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-54, 0);
+    ctx.quadraticCurveTo(-26, -19, 8, -15);
+    ctx.quadraticCurveTo(38, -11, 58, 0);
+    ctx.quadraticCurveTo(38, 11, 8, 15);
+    ctx.quadraticCurveTo(-26, 19, -54, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,240,214,.65)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // 梭芯凹槽 + 线轴
+    ctx.fillStyle = "rgba(24,15,5,.55)";
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 27, 8.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,240,214,.9)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (var i = -3; i <= 3; i++){
+      ctx.moveTo(-2 + i * 7, -6.4);
+      ctx.lineTo(-2 + i * 7, 6.4);
+    }
+    ctx.stroke();
+
+    // 颜色记号
+    drawGlyph(c.glyph, 34, 0, 9, "rgba(24,15,5,.9)", 0.95);
+    ctx.restore();
+  }
+
+  /* ================= 主循环 ================= */
+  function frame(ts){
+    rafId = requestAnimationFrame(frame);
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (mode !== "paused") update(dt, ts);
+    draw();
+  }
+
+  /* ================= 事件 ================= */
+  function pressAction(){
+    ensureAudio();
+    if (mode === "ready" || mode === "over") start();
+    else if (mode === "paused") resume();
+    else queueSwitch();
+  }
+  canvas.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    pressAction();
+  });
+  document.getElementById("switchBtn").addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    ensureAudio();
+    if (mode === "ready" || mode === "over") start();
+    else if (mode === "paused") resume();
+    else queueSwitch();
+  });
+  document.getElementById("startBtn").addEventListener("click", start);
+  document.getElementById("againBtn").addEventListener("click", start);
+  document.getElementById("resumeBtn").addEventListener("click", resume);
+  document.getElementById("pauseBtn").addEventListener("click", function(){
+    ensureAudio();
+    if (mode === "playing") pause();
+    else if (mode === "paused") resume();
+  });
+  document.getElementById("restartBtn").addEventListener("click", function(){
+    ensureAudio();
+    start();
+  });
+  var muteBtn = document.getElementById("muteBtn");
+  function toggleMute(){
+    muted = !muted;
+    muteBtn.querySelectorAll(".wave").forEach(function(w){ w.style.opacity = muted ? "0.15" : "1"; });
+    muteBtn.setAttribute("aria-label", muted ? "取消静音" : "静音");
+  }
+  muteBtn.addEventListener("click", function(){ ensureAudio(); toggleMute(); });
+
+  window.addEventListener("keydown", function(e){
+    if (e.repeat) return;
+    var k = e.key;
+    if (k === " " || k === "Spacebar"){
+      e.preventDefault();
+      pressAction();
+    } else if (k === "p" || k === "P" || k === "Escape"){
+      if (mode === "playing") pause();
+      else if (mode === "paused") resume();
+    } else if (k === "r" || k === "R"){
+      ensureAudio(); start();
+    } else if (k === "m" || k === "M"){
+      ensureAudio(); toggleMute();
+    } else if (k === "Enter"){
+      if (mode === "ready" || mode === "over") start();
+      else if (mode === "paused") resume();
+    }
+  });
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden && mode === "playing") pause();
+  });
+
+  /* ================= 启动 ================= */
+  reset();
+  resize();
+  showOverlay("start");
+  rafId = requestAnimationFrame(frame);
+
+  // 验收/调试接口：只读状态 + 与界面相同的操作入口
+  window.EchoLoom = {
+    start: start,
+    switchColor: queueSwitch,
+    pause: pause,
+    resume: resume,
+    state: function(){
+      var next = null;
+      for (var i = 0; i < segments.length; i++){
+        if (!segments[i].judged){ next = segments[i]; break; }
+      }
+      return {
+        mode: mode, score: score, best: best, combo: combo, maxCombo: maxCombo,
+        lives: lives, woven: woven, judged: judged,
+        elapsed: Math.round(elapsed * 10) / 10,
+        shuttleColor: shuttleColor,
+        nextColor: next ? next.color : null,
+        speed: Math.round(difficulty(elapsed).speed),
+        level: difficulty(elapsed).level
+      };
+    }
+  };
+})();
+</script>
+</body>
+</html>
